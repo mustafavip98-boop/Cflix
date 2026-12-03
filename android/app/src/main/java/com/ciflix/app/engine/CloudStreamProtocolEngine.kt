@@ -3,6 +3,7 @@ package com.ciflix.app.engine
 import com.ciflix.app.cloudstream.Cs3PluginLoader
 import com.ciflix.app.domain.model.EpisodeItem
 import com.ciflix.app.domain.model.HomeCatalogSection
+import com.ciflix.app.domain.model.HomeSectionPagerDescriptor
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.model.ProtocolKind
@@ -29,6 +30,11 @@ import kotlinx.coroutines.withTimeout
 import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class SectionPageResult(
+    val items: List<MediaItem>,
+    val hasNext: Boolean
+)
 
 data class CloudStreamExtractionBatch(
     val links: List<ExtractorLink>,
@@ -67,13 +73,14 @@ class CloudStreamProtocolEngine @Inject constructor(
 
     private suspend fun loadProviderHome(pluginKey: String, api: MainAPI): List<HomeCatalogSection> {
         if (!api.hasMainPage) return emptyList()
-        val pages = api.mainPage.filter { it.data.isNotBlank() || it.name.isNotBlank() }.take(3)
+        val pages = api.mainPage.filter { it.data.isNotBlank() || it.name.isNotBlank() }.take(8)
         if (pages.isEmpty()) return emptyList()
 
         val sections = mutableListOf<HomeCatalogSection>()
         for (page in pages) {
             runCatching {
                 val resp = api.getMainPage(1, MainPageRequest(page.name, page.data, page.horizontalImages))
+                val respHasNext = resp?.hasNext == true
                 resp?.items?.forEach { hpList ->
                     val mapped = hpList.list.map { it.toMediaItem(pluginKey, api) }
                     if (mapped.isNotEmpty()) {
@@ -84,7 +91,15 @@ class CloudStreamProtocolEngine @Inject constructor(
                                 pluginId = pluginKey,
                                 pluginName = api.name,
                                 protocol = ProtocolKind.CLOUDSTREAM_REPOSITORY,
-                                items = mapped
+                                items = mapped,
+                                totalCount = mapped.size,
+                                pager = HomeSectionPagerDescriptor(
+                                    pageData = page.data,
+                                    pageName = page.name,
+                                    horizontalImages = page.horizontalImages,
+                                    apiName = api.name,
+                                    hasNext = respHasNext
+                                )
                             )
                         )
                     }
@@ -92,6 +107,32 @@ class CloudStreamProtocolEngine @Inject constructor(
             }
         }
         return sections
+    }
+
+    suspend fun loadSectionPage(
+        pluginKey: String,
+        pager: HomeSectionPagerDescriptor,
+        page: Int
+    ): SectionPageResult = withContext(Dispatchers.IO) {
+        repository.ensureEnabledPluginsLoaded()
+        val api = resolveProvider(pluginKey, pager.apiName)
+            ?: return@withContext SectionPageResult(emptyList(), hasNext = false)
+        if (!api.hasMainPage) return@withContext SectionPageResult(emptyList(), hasNext = false)
+
+        val resp = withTimeout(api.getMainPageTimeoutMs ?: 15_000L) {
+            api.getMainPage(
+                page,
+                MainPageRequest(pager.pageName, pager.pageData, pager.horizontalImages)
+            )
+        } ?: return@withContext SectionPageResult(emptyList(), hasNext = false)
+
+        val mapped = resp.items.flatMap { hpList ->
+            hpList.list.map { it.toMediaItem(pluginKey, api) }
+        }
+        SectionPageResult(
+            items = mapped,
+            hasNext = resp.hasNext && mapped.isNotEmpty()
+        )
     }
 
     suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {

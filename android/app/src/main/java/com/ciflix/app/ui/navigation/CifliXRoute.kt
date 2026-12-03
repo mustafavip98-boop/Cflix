@@ -19,6 +19,12 @@ sealed interface CifliXRoute {
     data object Settings : CifliXRoute
 
     @Serializable
+    data class SectionAll(
+        val sectionId: String,
+        val title: String
+    ) : CifliXRoute
+
+    @Serializable
     data class Detail(
         val compositeKey: String,
         val autoResolve: Boolean = false

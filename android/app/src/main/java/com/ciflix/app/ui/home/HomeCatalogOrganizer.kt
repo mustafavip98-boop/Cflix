@@ -26,7 +26,8 @@ data class HomeOrganizedCatalog(
     val progressByMediaId: Map<String, Float> = emptyMap(),
     val availableGenres: List<String> = emptyList(),
     val curatedSections: List<HomeCatalogSection> = emptyList(),
-    val pluginSections: List<HomeCatalogSection> = emptyList()
+    val pluginSections: List<HomeCatalogSection> = emptyList(),
+    val fullSectionsById: Map<String, HomeCatalogSection> = emptyMap()
 )
 
 object HomeCatalogOrganizer {
@@ -138,17 +139,28 @@ object HomeCatalogOrganizer {
             }
         }
 
-        // Build real curated sections from actual items (no placeholder or fake rows)
+        // Build real curated sections from actual items (preview <= 18 in Home rail, FULL uncapped list in fullSectionsById)
         val curated = mutableListOf<HomeCatalogSection>()
+        val fullMap = linkedMapOf<String, HomeCatalogSection>()
         val firstPluginId = rawSections.firstOrNull()?.pluginId ?: "ciflix_curated"
         val firstProtocol = rawSections.firstOrNull()?.protocol ?: ProtocolKind.CLOUDSTREAM_REPOSITORY
 
-        // 1. Trending / Top Rated (sections named popular/trending/top OR rated items)
+        fun registerCurated(sectionFull: HomeCatalogSection) {
+            fullMap[sectionFull.id] = sectionFull
+            curated.add(
+                sectionFull.copy(
+                    items = sectionFull.items.take(MAX_ITEMS_PER_CURATED_ROW),
+                    totalCount = sectionFull.items.size
+                )
+            )
+        }
+
+        // 1. Most Watched & Popular
         val trendingHintItems = rawSections
             .filter { sec ->
                 val t = sec.title.lowercase()
                 t.contains("popular") || t.contains("trend") || t.contains("top") ||
-                    t.contains("أكثر") || t.contains("مشاهدة") || t.contains("رائج") || t.contains("تقييم")
+                    t.contains("أكثر") || t.contains("مشاهدة") || t.contains("رائج") || t.contains("شعبية")
             }
             .flatMap { it.items }
             .filter(filteredByType)
@@ -158,55 +170,67 @@ object HomeCatalogOrganizer {
             .filter { (it.rating ?: 0.0) > 0.0 }
             .sortedByDescending { it.rating ?: 0.0 }
 
-        val topCombined = (trendingHintItems + ratedItems)
-            .distinctBy(::keyOf)
-            .take(MAX_ITEMS_PER_CURATED_ROW)
-        if (topCombined.size >= 2) {
-            curated.add(
+        val topCombinedFull = (trendingHintItems + ratedItems).distinctBy(::keyOf)
+        if (topCombinedFull.size >= 2) {
+            registerCurated(
                 HomeCatalogSection(
                     id = "curated_top_trending",
                     title = "الأكثر مشاهدة والأعلى تقييماً",
                     pluginId = firstPluginId,
                     pluginName = "مصادر متصلة",
                     protocol = firstProtocol,
-                    items = topCombined
+                    items = topCombinedFull,
+                    totalCount = topCombinedFull.size
                 )
             )
         }
 
-        // 2. Latest Movies
+        // 1b. Dedicated Top Rated section when enough rated items exist
+        if (ratedItems.size >= 4) {
+            registerCurated(
+                HomeCatalogSection(
+                    id = "curated_top_rated",
+                    title = "الأعلى تقييماً",
+                    pluginId = firstPluginId,
+                    pluginName = "تقييمات عالية",
+                    protocol = firstProtocol,
+                    items = ratedItems,
+                    totalCount = ratedItems.size
+                )
+            )
+        }
+
+        // 2. Latest Movies (all matching movies preserved in fullSectionsById)
         if (quickFilter == HomeQuickFilter.ALL || quickFilter == HomeQuickFilter.MOVIES) {
-            val movieItems = matchingItems
-                .filter { it.type == MediaType.MOVIE }
-                .take(MAX_ITEMS_PER_CURATED_ROW)
-            if (movieItems.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
-                curated.add(
+            val movieItemsFull = matchingItems.filter { it.type == MediaType.MOVIE }
+            if (movieItemsFull.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
+                registerCurated(
                     HomeCatalogSection(
                         id = "curated_latest_movies",
                         title = "أحدث الأفلام",
                         pluginId = firstPluginId,
                         pluginName = "أفلام",
                         protocol = firstProtocol,
-                        items = movieItems
+                        items = movieItemsFull,
+                        totalCount = movieItemsFull.size
                     )
                 )
             }
         }
 
-        // 3. Latest Series
+        // 3. Latest Series (all matching series preserved in fullSectionsById)
         if (quickFilter == HomeQuickFilter.ALL || quickFilter == HomeQuickFilter.SERIES) {
-            val seriesItems = matchingItems
-                .filter { it.type == MediaType.SERIES }
-                .take(MAX_ITEMS_PER_CURATED_ROW)
-            if (seriesItems.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
-                curated.add(
+            val seriesItemsFull = matchingItems.filter { it.type == MediaType.SERIES }
+            if (seriesItemsFull.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
+                registerCurated(
                     HomeCatalogSection(
                         id = "curated_latest_series",
                         title = "أحدث المسلسلات",
                         pluginId = firstPluginId,
                         pluginName = "مسلسلات",
                         protocol = firstProtocol,
-                        items = seriesItems
+                        items = seriesItemsFull,
+                        totalCount = seriesItemsFull.size
                     )
                 )
             }
@@ -214,18 +238,17 @@ object HomeCatalogOrganizer {
 
         // 4. Anime
         if (quickFilter == HomeQuickFilter.ALL || quickFilter == HomeQuickFilter.ANIME) {
-            val animeItems = matchingItems
-                .filter { it.type == MediaType.ANIME }
-                .take(MAX_ITEMS_PER_CURATED_ROW)
-            if (animeItems.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
-                curated.add(
+            val animeItemsFull = matchingItems.filter { it.type == MediaType.ANIME }
+            if (animeItemsFull.isNotEmpty() && quickFilter == HomeQuickFilter.ALL) {
+                registerCurated(
                     HomeCatalogSection(
                         id = "curated_anime",
                         title = "الأنمي",
                         pluginId = firstPluginId,
                         pluginName = "أنمي",
                         protocol = firstProtocol,
-                        items = animeItems
+                        items = animeItemsFull,
+                        totalCount = animeItemsFull.size
                     )
                 )
             }
@@ -240,37 +263,48 @@ object HomeCatalogOrganizer {
             .filter { it.isNotBlank() }
             .toSet()
 
-        val recommended = if (preferredGenres.isNotEmpty()) {
+        val recommendedFull = if (preferredGenres.isNotEmpty()) {
             matchingItems
                 .filter { keyOf(it) !in affinityIds }
                 .sortedByDescending { item ->
                     item.genres.count { it.trim().lowercase() in preferredGenres } * 10.0 + (item.rating ?: 0.0)
                 }
-                .take(MAX_ITEMS_PER_CURATED_ROW)
         } else {
             val heroKeys = heroItems.map(::keyOf).toSet()
             matchingItems
                 .filter { keyOf(it) !in heroKeys }
                 .sortedByDescending { it.year ?: 0 }
-                .take(MAX_ITEMS_PER_CURATED_ROW)
         }
-        if (recommended.size >= 3) {
-            curated.add(
+        if (recommendedFull.size >= 3) {
+            registerCurated(
                 HomeCatalogSection(
                     id = "curated_recommended",
-                    title = if (preferredGenres.isNotEmpty()) "مقترح لك حسب ذوقك" else "المضاف حديثاً ومختارات",
+                    title = if (preferredGenres.isNotEmpty()) "مقترح لك حسب ذوقك" else "المقترحات والمختارات",
                     pluginId = firstPluginId,
                     pluginName = "اختيارات ذكية",
                     protocol = firstProtocol,
-                    items = recommended
+                    items = recommendedFull,
+                    totalCount = recommendedFull.size
                 )
             )
         }
 
-        // 6. Filtered per-plugin original sections
+        // 6. Filtered per-plugin original sections (preview <= 18 in Home rail, full + pager in fullSectionsById)
         val filteredPluginSections = rawSections.mapNotNull { section ->
-            val filtered = section.items.filter(filteredByType).distinctBy(::keyOf)
-            if (filtered.isEmpty()) null else section.copy(items = filtered)
+            val filteredFull = section.items.filter(filteredByType).distinctBy(::keyOf)
+            if (filteredFull.isEmpty()) {
+                null
+            } else {
+                val fullSec = section.copy(
+                    items = filteredFull,
+                    totalCount = filteredFull.size
+                )
+                fullMap[fullSec.id] = fullSec
+                fullSec.copy(
+                    items = filteredFull.take(MAX_ITEMS_PER_CURATED_ROW),
+                    totalCount = filteredFull.size
+                )
+            }
         }
 
         return HomeOrganizedCatalog(
@@ -281,7 +315,8 @@ object HomeCatalogOrganizer {
             progressByMediaId = progressByMediaId,
             availableGenres = availableGenres,
             curatedSections = curated,
-            pluginSections = filteredPluginSections
+            pluginSections = filteredPluginSections,
+            fullSectionsById = fullMap
         )
     }
 
@@ -290,7 +325,6 @@ object HomeCatalogOrganizer {
         val selected = mutableListOf<MediaItem>()
         val usedKeys = hashSetOf<String>()
 
-        // Try picking one per type/plugin first for variety
         for (type in MediaType.entries) {
             val pick = candidates.firstOrNull { it.type == type && usedKeys.add(keyOf(it)) }
             if (pick != null) selected.add(pick)

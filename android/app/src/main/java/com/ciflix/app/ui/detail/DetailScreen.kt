@@ -1,9 +1,18 @@
 package com.ciflix.app.ui.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -61,11 +72,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -124,14 +141,17 @@ fun DetailScreen(
                     item.seasons.firstOrNull { it.season == state.selectedSeason } ?: item.seasons.first()
                 } else null
 
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(CifliXBlack),
-                    contentPadding = PaddingValues(bottom = 36.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                        .background(CifliXBlack)
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    // 1. High-res Backdrop + Poster + Dual Titles + Real Rating
+                    // 1. High-res Backdrop + Poster + Dual Titles + Real Rating + Inline Key Facts
                     item(key = "detail_hero_header") {
                         DetailHeroHeader(
                             item = item,
@@ -139,19 +159,18 @@ fun DetailScreen(
                         )
                     }
 
-                    // 2. Real Facts Pills (Year, Runtime, Age Rating, Country, Language) + Genres
+                    // 2. Crisp Genre Pills & Additional Facts
                     item(key = "detail_facts_and_genres") {
                         DetailFactsAndGenresSection(item = item)
                     }
 
-                    // 3. Primary Play / Resume + Favorite + Watch Later + Sources CTAs
+                    // 3. Dedicated Gold "تشغيل" CTA + Independent "المفضلة" & "المشاهدة لاحقاً" Buttons
                     item(key = "detail_actions_row") {
                         val primaryEpisode = if (item.seasons.isNotEmpty()) {
                             state.resumeEpisode ?: item.seasons.firstOrNull()?.episodes?.firstOrNull()
                         } else null
 
                         DetailActionsBlock(
-                            item = item,
                             movieResumeFraction = state.movieResumeFraction,
                             primaryEpisode = primaryEpisode,
                             isResumingEpisode = state.resumeEpisode != null,
@@ -173,21 +192,24 @@ fun DetailScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp)
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(16.dp))
                                         .background(CifliXSurfaceElevated)
-                                        .border(1.dp, CifliXCardBorder, RoundedCornerShape(14.dp))
+                                        .border(1.dp, CifliXCardBorder, RoundedCornerShape(16.dp))
                                         .clickable { storyExpanded = !storyExpanded }
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        .animateContentSize(animationSpec = tween(240, easing = FastOutSlowInEasing))
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         text = plot,
                                         color = CifliXTextSecondary,
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            lineHeight = 23.sp
+                                        ),
                                         maxLines = if (storyExpanded) Int.MAX_VALUE else 4,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (plot.length > 160) {
+                                    if (plot.length > 150) {
                                         Text(
                                             text = if (storyExpanded) "عرض أقل" else "قراءة المزيد",
                                             color = CifliXAmber,
@@ -459,7 +481,7 @@ private fun DetailHeroHeader(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(356.dp)
+            .height(376.dp)
     ) {
         val backdrop = item.backdropUrl ?: item.posterUrl
         if (!backdrop.isNullOrBlank()) {
@@ -482,9 +504,9 @@ private fun DetailHeroHeader(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.55f),
-                        0.38f to Color.Black.copy(alpha = 0.30f),
-                        0.72f to CifliXBlack.copy(alpha = 0.85f),
+                        0.0f to Color.Black.copy(alpha = 0.62f),
+                        0.36f to Color.Black.copy(alpha = 0.28f),
+                        0.70f to CifliXBlack.copy(alpha = 0.88f),
                         1.0f to CifliXBlack
                     )
                 )
@@ -504,7 +526,7 @@ private fun DetailHeroHeader(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.65f))
+                    .background(Color.Black.copy(alpha = 0.68f))
                     .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             ) {
                 Icon(
@@ -517,7 +539,7 @@ private fun DetailHeroHeader(
             Surface(
                 color = Color.Black.copy(alpha = 0.72f),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.4f))
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f))
             ) {
                 Text(
                     text = "${mediaTypeArabicLabel(item.type)} • ${item.pluginName}",
@@ -529,22 +551,22 @@ private fun DetailHeroHeader(
             }
         }
 
-        // Poster + Dual Titles + Real Rating Row at bottom of hero
+        // Poster + Title + Compact Facts + Real Rating at bottom of hero
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             Box(
                 modifier = Modifier
-                    .width(110.dp)
+                    .width(114.dp)
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(CifliXSurfaceElevated)
-                    .border(1.dp, CifliXCardBorder, RoundedCornerShape(14.dp))
+                    .border(1.2.dp, CifliXCardBorder, RoundedCornerShape(16.dp))
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -574,6 +596,7 @@ private fun DetailHeroHeader(
                     text = item.title,
                     color = Color.White,
                     style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -584,7 +607,24 @@ private fun DetailHeroHeader(
                         text = original,
                         color = CifliXTextSecondary,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val quickMeta = buildList {
+                    item.year?.let { add(it.toString()) }
+                    item.runtimeMinutes?.takeIf { it > 0 }?.let { add(formatRuntimeArabic(it)) }
+                    item.ageRating?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }.joinToString(" • ")
+
+                if (quickMeta.isNotBlank()) {
+                    Text(
+                        text = quickMeta,
+                        color = CifliXTextSecondary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -639,27 +679,29 @@ private fun DetailHeroHeader(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailFactsAndGenresSection(item: MediaItem) {
-    val facts = buildList {
-        item.year?.let { add(it.toString()) }
-        item.runtimeMinutes?.takeIf { it > 0 }?.let { add(formatRuntimeArabic(it)) }
-        item.ageRating?.takeIf { it.isNotBlank() }?.let { add(it) }
+    val extraFacts = buildList {
         item.country?.takeIf { it.isNotBlank() }?.let { add(it) }
         item.language?.takeIf { it.isNotBlank() }?.let { add(it) }
+        if (item.seasons.isNotEmpty()) {
+            add("${item.seasons.size} مواسم")
+            val totalEps = item.seasons.sumOf { it.episodes.size }
+            if (totalEps > 0) add("$totalEps حلقة")
+        }
     }
-    if (facts.isEmpty() && item.genres.isEmpty()) return
+    if (extraFacts.isEmpty() && item.genres.isEmpty()) return
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (facts.isNotEmpty()) {
+        if (extraFacts.isNotEmpty()) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                facts.forEach { fact ->
+                extraFacts.forEach { fact ->
                     Surface(
                         color = CifliXSurfaceElevated,
                         shape = RoundedCornerShape(9.dp),
@@ -685,14 +727,15 @@ private fun DetailFactsAndGenresSection(item: MediaItem) {
                 item.genres.forEach { genre ->
                     Surface(
                         color = CifliXSurfaceVariant,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(0.6.dp, CifliXAmber.copy(alpha = 0.22f))
                     ) {
                         Text(
                             text = genre,
                             color = CifliXAmber,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -703,7 +746,6 @@ private fun DetailFactsAndGenresSection(item: MediaItem) {
 
 @Composable
 private fun DetailActionsBlock(
-    item: MediaItem,
     movieResumeFraction: Float?,
     primaryEpisode: EpisodeItem?,
     isResumingEpisode: Boolean,
@@ -713,92 +755,239 @@ private fun DetailActionsBlock(
     onToggleFavorite: () -> Unit,
     onToggleWatchLater: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val primaryLabel = when {
+        // Contextual Watch Resume / Active Episode Info Strip (keeps the Play button label strictly "تشغيل")
+        val resumeContextText = when {
             primaryEpisode != null && isResumingEpisode ->
-                "متابعة م${primaryEpisode.season} ح${primaryEpisode.episode}"
+                "جاهز للمتابعة: الموسم ${primaryEpisode.season} • الحلقة ${primaryEpisode.episode}"
             primaryEpisode != null ->
-                "تشغيل الحلقة ${primaryEpisode.episode}"
+                "الحلقة المختارة: ${primaryEpisode.title}"
             movieResumeFraction != null && movieResumeFraction > 0.03f ->
-                "استئناف المشاهدة (${(movieResumeFraction * 100).toInt()}%)"
-            else -> "مشاهدة ومصادر التشغيل"
+                "توقفت عند ${(movieResumeFraction * 100).toInt()}% من الفيلم"
+            else -> null
         }
 
-        Button(
-            onClick = onWatchClick,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = CifliXAmber,
-                contentColor = Color.Black
+        if (resumeContextText != null) {
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, CifliXCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = resumeContextText,
+                        color = CifliXAmber,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (movieResumeFraction != null && movieResumeFraction > 0.03f) {
+                        LinearProgressIndicator(
+                            progress = { movieResumeFraction.coerceIn(0f, 1f) },
+                            color = CifliXAmber,
+                            trackColor = CifliXSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Primary Gold Play Button — strictly labeled "تشغيل"
+        val playInteraction = remember { MutableInteractionSource() }
+        val isPlayPressed by playInteraction.collectIsPressedAsState()
+        val playScale by animateFloatAsState(
+            targetValue = if (isPlayPressed) 0.965f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
             ),
-            contentPadding = PaddingValues(vertical = 13.dp),
-            modifier = Modifier.fillMaxWidth()
+            label = "detailPlayScale"
+        )
+
+        Surface(
+            color = CifliXAmber,
+            contentColor = Color.Black,
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .graphicsLayer {
+                    scaleX = playScale
+                    scaleY = playScale
+                }
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onWatchClick()
+                    }
+                )
         ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = primaryLabel,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "تشغيل",
+                    tint = Color.Black,
+                    modifier = Modifier.size(26.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "تشغيل",
+                    color = Color.Black,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
 
+        // Secondary Independent Single-Function Buttons: "المفضلة" + "المشاهدة لاحقاً"
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            OutlinedButton(
-                onClick = onToggleFavorite,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (isFavorite) CifliXAmber else CifliXCardBorder
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isFavorite) CifliXAmberSoft else CifliXSurfaceElevated,
-                    contentColor = if (isFavorite) CifliXAmber else CifliXTextPrimary
-                ),
+            DetailToggleActionButton(
+                label = "المفضلة",
+                icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                active = isFavorite,
+                activeAccentColor = Color(0xFFFF4D6D),
+                activeContainerColor = Color(0xFF281018),
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleFavorite()
+                },
                 modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (isFavorite) "في المفضلة" else "مفضلة", fontWeight = FontWeight.SemiBold)
-            }
+            )
 
-            OutlinedButton(
-                onClick = onToggleWatchLater,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (isWatchLater) CifliXAmber else CifliXCardBorder
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (isWatchLater) CifliXAmberSoft else CifliXSurfaceElevated,
-                    contentColor = if (isWatchLater) CifliXAmber else CifliXTextPrimary
-                ),
+            DetailToggleActionButton(
+                label = "المشاهدة لاحقاً",
+                icon = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                active = isWatchLater,
+                activeAccentColor = CifliXAmber,
+                activeContainerColor = CifliXAmberSoft,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onToggleWatchLater()
+                },
                 modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (isWatchLater) "في قائمتي" else "المشاهدة لاحقاً", fontWeight = FontWeight.SemiBold)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailToggleActionButton(
+    label: String,
+    icon: ImageVector,
+    active: Boolean,
+    activeAccentColor: Color,
+    activeContainerColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "detailActionPressScale"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (active) 1.14f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "detailActionIconScale"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (active) activeContainerColor else CifliXSurfaceElevated,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "detailActionBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (active) activeAccentColor.copy(alpha = 0.72f) else CifliXCardBorder,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "detailActionBorder"
+    )
+    val contentTint by animateColorAsState(
+        targetValue = if (active) activeAccentColor else CifliXTextPrimary,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "detailActionTint"
+    )
+
+    Surface(
+        color = containerColor,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .height(48.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
             }
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentTint,
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = label,
+                color = contentTint,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

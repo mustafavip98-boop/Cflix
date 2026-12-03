@@ -2,13 +2,18 @@ package com.ciflix.app.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
@@ -37,12 +43,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -163,6 +171,8 @@ fun SectionHeaderRow(
     title: String,
     subtitle: String? = null,
     countBadge: Int? = null,
+    onSeeAllClick: (() -> Unit)? = null,
+    seeAllLabel: String = "عرض الكل",
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -205,19 +215,63 @@ fun SectionHeaderRow(
                 }
             }
         }
-        if (countBadge != null && countBadge > 0) {
-            Surface(
-                color = CifliXSurfaceElevated,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, CifliXCardBorder)
-            ) {
-                Text(
-                    text = "$countBadge",
-                    color = CifliXAmber,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (countBadge != null && countBadge > 0 && onSeeAllClick == null) {
+                Surface(
+                    color = CifliXSurfaceElevated,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, CifliXCardBorder)
+                ) {
+                    Text(
+                        text = "$countBadge",
+                        color = CifliXAmber,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            if (onSeeAllClick != null) {
+                val seeAllInteraction = remember { MutableInteractionSource() }
+                val seeAllPressed by seeAllInteraction.collectIsPressedAsState()
+                val seeAllScale by animateFloatAsState(
+                    targetValue = if (seeAllPressed) 0.94f else 1f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    label = "seeAllPressScale"
                 )
+                Surface(
+                    onClick = onSeeAllClick,
+                    interactionSource = seeAllInteraction,
+                    shape = RoundedCornerShape(10.dp),
+                    color = CifliXAmberSoft.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.35f)),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = seeAllScale
+                        scaleY = seeAllScale
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = seeAllLabel,
+                            color = CifliXAmber,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
+                            contentDescription = null,
+                            tint = CifliXAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -231,8 +285,28 @@ fun MediaPosterCard(
     isWatched: Boolean = false,
     progressFraction: Float? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "posterCardScale"
+    )
+
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(

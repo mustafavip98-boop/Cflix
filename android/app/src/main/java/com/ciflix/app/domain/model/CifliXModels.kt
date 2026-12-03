@@ -159,13 +159,25 @@ data class MediaItem(
     val apiName: String? = null
 )
 
+data class HomeSectionPagerDescriptor(
+    val pageData: String = "",
+    val pageName: String = "",
+    val horizontalImages: Boolean = false,
+    val catalogType: String? = null,
+    val catalogId: String? = null,
+    val apiName: String? = null,
+    val hasNext: Boolean = false
+)
+
 data class HomeCatalogSection(
     val id: String,
     val title: String,
     val pluginId: String,
     val pluginName: String,
     val protocol: ProtocolKind,
-    val items: List<MediaItem>
+    val items: List<MediaItem>,
+    val totalCount: Int? = null,
+    val pager: HomeSectionPagerDescriptor? = null
 )
 
 data class WatchHistoryItem(

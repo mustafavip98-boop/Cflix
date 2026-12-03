@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cinema Play + C Monogram in Amber Gold & Orange -->
+    <path
+        android:fillColor="#E5A93C"
+        android:pathData="M54,24c-16.57,0 -30,13.43 -30,30s13.43,30 30,30c7.42,0 14.21,-2.7 19.45,-7.17l-5.66,-5.66c-3.8,2.99 -8.59,4.78 -13.79,4.78c-12.15,0 -22,-9.85 -22,-22s9.85,-22 22,-22c5.2,0 9.99,1.79 13.79,4.78l5.66,-5.66C68.21,26.7 61.42,24 54,24z" />
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M48,40v28l22,-14z" />
+</vector>

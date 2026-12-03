@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +62,7 @@ import com.ciflix.app.ui.theme.CifliXTextSecondary
 
 @Composable
 fun PluginsScreen(
+    bottomPadding: Dp = 0.dp,
     viewModel: PluginsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,7 +78,9 @@ fun PluginsScreen(
             text = "الإضافات والمصادر",
             style = MaterialTheme.typography.headlineMedium,
             color = CifliXAmber,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         )
 
         TabRow(
@@ -134,9 +139,9 @@ fun PluginsScreen(
         }
 
         if (selectedTab == 0) {
-            CloudStreamSection(state = state, viewModel = viewModel)
+            CloudStreamSection(state = state, bottomPadding = bottomPadding, viewModel = viewModel)
         } else {
-            NuvioJsonSection(state = state, viewModel = viewModel)
+            NuvioJsonSection(state = state, bottomPadding = bottomPadding, viewModel = viewModel)
         }
     }
 
@@ -173,11 +178,12 @@ fun PluginsScreen(
 @Composable
 private fun CloudStreamSection(
     state: PluginsUiState,
+    bottomPadding: Dp,
     viewModel: PluginsViewModel
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -395,11 +401,12 @@ private fun CsPluginCard(
 @Composable
 private fun NuvioJsonSection(
     state: PluginsUiState,
+    bottomPadding: Dp,
     viewModel: PluginsViewModel
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

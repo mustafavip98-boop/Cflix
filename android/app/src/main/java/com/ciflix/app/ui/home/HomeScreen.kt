@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +59,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,10 +90,13 @@ fun HomeScreen(
     onOpenMedia: (compositeKey: String) -> Unit,
     onWatchNow: (compositeKey: String) -> Unit,
     onOpenPlugins: () -> Unit,
+    onOpenSection: (sectionId: String, title: String) -> Unit,
+    bottomPadding: Dp = 0.dp,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pullState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
 
     // Check if plugins changed when returning to Home without triggering unnecessary network calls
     LaunchedEffect(Unit) {
@@ -116,10 +121,11 @@ fun HomeScreen(
             .background(CifliXBlack)
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .background(CifliXBlack),
-            contentPadding = PaddingValues(bottom = 28.dp),
+            contentPadding = PaddingValues(bottom = 28.dp + bottomPadding),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             item(key = "home_top_bar_and_hero") {
@@ -159,7 +165,8 @@ fun HomeScreen(
                         SectionHeaderRow(
                             title = "متابعة المشاهدة",
                             subtitle = "استأنف من آخر لحظة توقفت عندها",
-                            countBadge = state.continueWatching.size
+                            countBadge = state.continueWatching.size,
+                            onSeeAllClick = { onOpenSection("continue_watching", "متابعة المشاهدة") }
                         )
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -182,7 +189,8 @@ fun HomeScreen(
                         SectionHeaderRow(
                             title = "أكمل مشاهدة الحلقات",
                             subtitle = "حلقات لم تكتمل بعد",
-                            countBadge = state.continueEpisodes.size
+                            countBadge = state.continueEpisodes.size,
+                            onSeeAllClick = { onOpenSection("continue_episodes", "أكمل مشاهدة الحلقات") }
                         )
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -232,12 +240,13 @@ fun HomeScreen(
             items(state.curatedSections, key = { it.id }) { section ->
                 MediaSectionRail(
                     title = section.title,
-                    subtitle = null,
+                    subtitle = section.totalCount?.let { "$it عمل" },
                     items = section.items,
                     watchedMediaIds = state.watchedMediaIds,
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = viewModel::compositeKey,
-                    onOpenMedia = onOpenMedia
+                    onOpenMedia = onOpenMedia,
+                    onSeeAllClick = { onOpenSection(section.id, section.title) }
                 )
             }
 
@@ -249,7 +258,8 @@ fun HomeScreen(
                     watchedMediaIds = state.watchedMediaIds,
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = viewModel::compositeKey,
-                    onOpenMedia = onOpenMedia
+                    onOpenMedia = onOpenMedia,
+                    onSeeAllClick = { onOpenSection(section.id, section.title) }
                 )
             }
         }
@@ -647,13 +657,15 @@ private fun MediaSectionRail(
     watchedMediaIds: Set<String>,
     progressByMediaId: Map<String, Float>,
     compositeKeyOf: (MediaItem) -> String,
-    onOpenMedia: (String) -> Unit
+    onOpenMedia: (String) -> Unit,
+    onSeeAllClick: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeaderRow(
             title = title,
             subtitle = subtitle,
-            countBadge = items.size
+            countBadge = items.size,
+            onSeeAllClick = onSeeAllClick
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),

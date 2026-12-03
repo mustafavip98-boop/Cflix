@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ciflix.app.domain.model.HomeCatalogSection
 import com.ciflix.app.domain.model.MediaItem
+import com.ciflix.app.domain.model.MediaType
+import com.ciflix.app.domain.model.ProtocolKind
 import com.ciflix.app.domain.repository.LibraryRepository
 import com.ciflix.app.engine.UnifiedMediaEngine
 import com.ciflix.app.ui.components.ContinueWatchingCardModel
@@ -61,13 +63,57 @@ class HomeViewModel @Inject constructor(
         quickFilterFlow,
         selectedGenreFlow
     ) { sections, history, favorites, quickFilter, genre ->
-        HomeCatalogOrganizer.organize(
+        val organized = HomeCatalogOrganizer.organize(
             rawSections = sections,
             history = history,
             favorites = favorites,
             quickFilter = quickFilter,
             selectedGenre = genre
         )
+        val extraSections = buildMap {
+            putAll(organized.fullSectionsById)
+            if (history.isNotEmpty()) {
+                val cwFullItems = history.map { entry ->
+                    unifiedMediaEngine.getCachedItem(entry.mediaId) ?: entry.toFallbackMediaItem()
+                }.distinctBy { unifiedMediaEngine.compositeKey(it) }
+                put(
+                    "continue_watching",
+                    HomeCatalogSection(
+                        id = "continue_watching",
+                        title = "متابعة المشاهدة",
+                        pluginId = "ciflix_history",
+                        pluginName = "السجل",
+                        protocol = ProtocolKind.JSON_SOURCE,
+                        items = cwFullItems,
+                        totalCount = cwFullItems.size
+                    )
+                )
+
+                val ceFullItems = history.filter { entry ->
+                    val isEp = entry.episodeId != null || entry.season != null || entry.episode != null
+                    val frac = if (entry.durationMs > 0L) entry.positionMs.toFloat() / entry.durationMs.toFloat() else 0f
+                    isEp && frac < 0.90f
+                }.map { entry ->
+                    unifiedMediaEngine.getCachedItem(entry.mediaId) ?: entry.toFallbackMediaItem()
+                }.distinctBy { unifiedMediaEngine.compositeKey(it) }
+                if (ceFullItems.isNotEmpty()) {
+                    put(
+                        "continue_episodes",
+                        HomeCatalogSection(
+                            id = "continue_episodes",
+                            title = "أكمل مشاهدة الحلقات",
+                            pluginId = "ciflix_history",
+                            pluginName = "الحلقات",
+                            protocol = ProtocolKind.JSON_SOURCE,
+                            items = ceFullItems,
+                            totalCount = ceFullItems.size
+                        )
+                    )
+                }
+            }
+        }
+        unifiedMediaEngine.registerOrganizedSections(extraSections)
+        organized
     }.flowOn(Dispatchers.Default)
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -134,4 +180,21 @@ class HomeViewModel @Inject constructor(
     }
 
     fun compositeKey(item: MediaItem): String = unifiedMediaEngine.compositeKey(item)
+
+    private fun com.ciflix.app.domain.model.WatchHistoryItem.toFallbackMediaItem(): MediaItem {
+        val parts = mediaId.split("::", limit = 2)
+        val pId = parts.getOrElse(0) { "ciflix_history" }
+        val itemId = parts.getOrElse(1) { mediaId }
+        val isSeries = episodeId != null || season != null || episode != null
+        return MediaItem(
+            id = itemId,
+            sourceId = itemId,
+            pluginId = pId,
+            pluginName = "السجل",
+            protocol = ProtocolKind.CLOUDSTREAM_REPOSITORY,
+            type = if (isSeries) MediaType.SERIES else MediaType.MOVIE,
+            title = title,
+            posterUrl = posterUrl
+        )
+    }
 }

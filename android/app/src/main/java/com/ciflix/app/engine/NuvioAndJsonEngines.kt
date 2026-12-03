@@ -2,6 +2,7 @@ package com.ciflix.app.engine
 
 import com.ciflix.app.domain.model.EpisodeItem
 import com.ciflix.app.domain.model.HomeCatalogSection
+import com.ciflix.app.domain.model.HomeSectionPagerDescriptor
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.model.PluginConnectionStatus
@@ -149,7 +150,7 @@ class NuvioAndJsonEngines @Inject constructor(
                 val sections = mutableListOf<HomeCatalogSection>()
                 val catalogs = root["catalogs"] as? JsonArray
                 if (catalogs != null) {
-                    catalogs.take(3).forEach { catElem ->
+                    catalogs.take(6).forEach { catElem ->
                         val catObj = catElem.jsonObject
                         val catId = catObj["id"]?.jsonPrimitive?.contentOrNull ?: return@forEach
                         val catType = catObj["type"]?.jsonPrimitive?.contentOrNull ?: "movie"
@@ -170,7 +171,13 @@ class NuvioAndJsonEngines @Inject constructor(
                                         pluginId = plugin.id,
                                         pluginName = plugin.name,
                                         protocol = plugin.protocol,
-                                        items = mapped
+                                        items = mapped,
+                                        totalCount = mapped.size,
+                                        pager = HomeSectionPagerDescriptor(
+                                            catalogType = catType,
+                                            catalogId = catId,
+                                            hasNext = mapped.size >= 15
+                                        )
                                     )
                                 )
                             }
@@ -190,7 +197,8 @@ class NuvioAndJsonEngines @Inject constructor(
                                     pluginId = plugin.id,
                                     pluginName = plugin.name,
                                     protocol = plugin.protocol,
-                                    items = items
+                                    items = items,
+                                    totalCount = items.size
                                 )
                             )
                         }
@@ -200,6 +208,30 @@ class NuvioAndJsonEngines @Inject constructor(
             }
             else -> emptyList()
         }
+    }
+
+    suspend fun fetchCatalogPage(
+        plugin: PluginSource,
+        catalogType: String,
+        catalogId: String,
+        skip: Int
+    ): SectionPageResult = withContext(Dispatchers.IO) {
+        if (!plugin.enabled || plugin.protocol != ProtocolKind.NUVIO_ADDON) {
+            return@withContext SectionPageResult(emptyList(), hasNext = false)
+        }
+        val endpoint = MediaDomainUtils.resolveRelativeOrAbsoluteUrl(
+            "/catalog/$catalogType/$catalogId/skip=$skip.json",
+            plugin.baseUrl
+        )
+        runCatching {
+            val catJson = json.parseToJsonElement(fetchJsonText(endpoint)).jsonObject
+            val metas = catJson["metas"] as? JsonArray ?: catJson["items"] as? JsonArray
+            val mapped = metas?.mapNotNull { parseMediaObject(it.jsonObject, plugin, catalogType) }.orEmpty()
+            SectionPageResult(
+                items = mapped,
+                hasNext = mapped.size >= 15
+            )
+        }.getOrDefault(SectionPageResult(emptyList(), hasNext = false))
     }
 
     suspend fun search(plugin: PluginSource, query: String): List<MediaItem> = withContext(Dispatchers.IO) {

@@ -25,9 +25,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,7 +50,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,6 +87,7 @@ import com.ciflix.app.ui.library.LibraryScreen
 import com.ciflix.app.ui.player.PlayerRouteScreen
 import com.ciflix.app.ui.plugins.PluginsScreen
 import com.ciflix.app.ui.search.SearchScreen
+import com.ciflix.app.ui.section.SectionAllScreen
 import com.ciflix.app.ui.settings.SettingsScreen
 import com.ciflix.app.ui.theme.CifliXAmber
 import com.ciflix.app.ui.theme.CifliXAmberSoft
@@ -158,35 +161,17 @@ fun CifliXNavHost() {
     val currentDestination = backStackEntry?.destination
 
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
-    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-        scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
-    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing))
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val tabBottomPadding = 78.dp + navBarBottom
+    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
+        scaleIn(initialScale = 0.99f, animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing))
+    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
 
-    Scaffold(
-        containerColor = CifliXBlack,
-        bottomBar = {
-            AnimatedVisibility(
-                visible = showBottomBar,
-                enter = slideInVertically(
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                    initialOffsetY = { it }
-                ) + fadeIn(animationSpec = tween(220)),
-                exit = slideOutVertically(
-                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                    targetOffsetY = { it }
-                ) + fadeOut(animationSpec = tween(160))
-            ) {
-                CifliXCinematicBottomBar(
-                    currentDestination = currentDestination,
-                    onTabClick = { tab ->
-                        if (!tab.isSelected(currentDestination)) {
-                            tab.navigate(navController)
-                        }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CifliXBlack)
+    ) {
         NavHost(
             navController = navController,
             startDestination = CifliXRoute.Home,
@@ -197,30 +182,60 @@ fun CifliXNavHost() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(CifliXBlack)
-                .padding(innerPadding)
         ) {
             composable<CifliXRoute.Home> {
                 HomeScreen(
                     onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key, autoResolve = false)) },
                     onWatchNow = { key -> navController.navigate(CifliXRoute.Detail(key, autoResolve = true)) },
-                    onOpenPlugins = { navController.navigateTopLevel(CifliXRoute.Plugins) }
+                    onOpenPlugins = { navController.navigateTopLevel(CifliXRoute.Plugins) },
+                    onOpenSection = { sectionId, title ->
+                        navController.navigate(CifliXRoute.SectionAll(sectionId = sectionId, title = title))
+                    },
+                    bottomPadding = tabBottomPadding
                 )
             }
             composable<CifliXRoute.Search> {
                 SearchScreen(
-                    onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key)) }
+                    onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key)) },
+                    bottomPadding = tabBottomPadding
                 )
             }
             composable<CifliXRoute.Library> {
                 LibraryScreen(
-                    onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key)) }
+                    onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key)) },
+                    bottomPadding = tabBottomPadding
                 )
             }
             composable<CifliXRoute.Plugins> {
-                PluginsScreen()
+                PluginsScreen(bottomPadding = tabBottomPadding)
             }
             composable<CifliXRoute.Settings> {
-                SettingsScreen()
+                SettingsScreen(bottomPadding = tabBottomPadding)
+            }
+            composable<CifliXRoute.SectionAll>(
+                enterTransition = {
+                    slideInHorizontally(
+                        animationSpec = tween(250, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> -fullWidth / 5 }
+                    ) + fadeIn(animationSpec = tween(220))
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(180))
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(200))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(
+                        animationSpec = tween(230, easing = FastOutSlowInEasing),
+                        targetOffsetX = { fullWidth -> -fullWidth / 5 }
+                    ) + fadeOut(animationSpec = tween(180))
+                }
+            ) {
+                SectionAllScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenMedia = { key -> navController.navigate(CifliXRoute.Detail(key, autoResolve = false)) }
+                )
             }
             composable<CifliXRoute.Detail>(
                 enterTransition = {
@@ -258,6 +273,28 @@ fun CifliXNavHost() {
                     onBack = { navController.popBackStack() }
                 )
             }
+        }
+
+        AnimatedVisibility(
+            visible = showBottomBar,
+            enter = slideInVertically(
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                initialOffsetY = { it }
+            ) + fadeIn(animationSpec = tween(200)),
+            exit = slideOutVertically(
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                targetOffsetY = { it }
+            ) + fadeOut(animationSpec = tween(150)),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            CifliXCinematicBottomBar(
+                currentDestination = currentDestination,
+                onTabClick = { tab ->
+                    if (!tab.isSelected(currentDestination)) {
+                        tab.navigate(navController)
+                    }
+                }
+            )
         }
     }
 }
