@@ -30,6 +30,7 @@ const EXCLUDED_EXTS = new Set(['.apk', '.aab', '.jks', '.keystore']);
 export function shouldIncludeInSourceZip(relativePosixPath: string): boolean {
   const normalized = relativePosixPath.replace(/\\/g, '/').replace(/^\/+/, '');
   if (!normalized || normalized === '.') return false;
+  if (normalized.startsWith('public/assets/aistudio/')) return false;
 
   const parts = normalized.split('/');
   for (const part of parts.slice(0, -1)) {
@@ -73,7 +74,7 @@ export function collectSourceZipFiles(rootDir: string): string[] {
 
 export function buildProjectSourceZip(
   rootDir = process.cwd(),
-  fileName = 'CifliX-phase2-source.zip'
+  fileName = 'CifliX-phase3-source.zip'
 ): ProjectZipDescriptor {
   const exportDir = path.join(rootDir, '.exports');
   fs.mkdirSync(exportDir, { recursive: true });

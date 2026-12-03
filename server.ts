@@ -438,7 +438,7 @@ async function startServer() {
     }
   });
 
-  app.get('/download/CifliX-phase2-source.zip', (req, res) => {
+  app.get(['/download/CifliX-phase3-source.zip', '/download/CifliX-phase2-source.zip'], (req, res) => {
     try {
       const zip = buildProjectSourceZip();
       res.setHeader('Content-Type', 'application/zip');

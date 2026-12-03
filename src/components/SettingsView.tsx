@@ -95,7 +95,7 @@ export function SettingsView({
     setZipError(null);
     setZipVerifiedMsg(null);
     try {
-      const targetPath = zipInfo?.downloadPath ?? '/download/CifliX-phase2-source.zip';
+      const targetPath = zipInfo?.downloadPath ?? '/download/CifliX-phase3-source.zip';
       const response = await fetch(targetPath, { credentials: 'same-origin' });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -135,7 +135,7 @@ export function SettingsView({
         setZipVerifiedMsg(`تم التحقق من SHA-256: ${actualHex.slice(0, 16)}...`);
       }
 
-      triggerBlobDownload(blob, zipInfo?.fileName ?? 'CifliX-phase2-source.zip');
+      triggerBlobDownload(blob, zipInfo?.fileName ?? 'CifliX-phase3-source.zip');
       setZipProgress(100);
     } catch (err) {
       setZipError(
@@ -242,12 +242,12 @@ export function SettingsView({
             <div className="flex items-center gap-2 text-emerald-400">
               <FolderArchive className="h-5 w-5" />
               <h2 className="font-display text-lg font-bold text-white">
-                تصدير المشروع كاملاً إلى ZIP (المرحلة الثانية + GitHub Actions)
+                تصدير المشروع كاملاً إلى ZIP (المرحلة الثالثة + GitHub Actions)
               </h2>
             </div>
             <p className="text-xs leading-relaxed text-zinc-400">
               {zipInfo?.available
-                ? `جاهز للتنزيل (${zipSizeLabel} • ${zipInfo.fileCount} ملفاً) — يشمل كود Android الكامل وتعديلات المرحلة الثانية وملف البناء التلقائي (.github/workflows/android-apk.yml).`
+                ? `جاهز للتنزيل (${zipSizeLabel} • ${zipInfo.fileCount} ملفاً) — يشمل كود Android الكامل وتعديلات المرحلة الثالثة وملف البناء التلقائي (.github/workflows/android-apk.yml).`
                 : 'جاري تجهيز أرشيف المشروع...'}
             </p>
             {zipInfo?.sha256 && (
@@ -268,7 +268,7 @@ export function SettingsView({
               <span>
                 {zipDownloading
                   ? `جاري التصدير ${zipProgress ?? 0}%`
-                  : `تنزيل CifliX-phase2-source.zip${zipSizeLabel ? ` (${zipSizeLabel})` : ''}`}
+                  : `تنزيل ${zipInfo?.fileName ?? 'CifliX-phase3-source.zip'}${zipSizeLabel ? ` (${zipSizeLabel})` : ''}`}
               </span>
             </button>
           </div>

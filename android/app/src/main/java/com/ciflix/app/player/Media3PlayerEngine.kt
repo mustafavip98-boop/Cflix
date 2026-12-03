@@ -2,8 +2,10 @@ package com.ciflix.app.player
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -11,6 +13,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -41,6 +44,7 @@ data class SelectableTrackOption(
 )
 
 @Singleton
+@OptIn(UnstableApi::class)
 class Media3PlayerEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val okHttpClient: OkHttpClient
@@ -55,15 +59,24 @@ class Media3PlayerEngine @Inject constructor(
 
     fun createOrGetPlayer(
         profile: BandwidthProfile = BandwidthProfile.AUTO,
+        preferredSubtitleLang: String = "ar",
         customHeaders: Map<String, String> = emptyMap(),
         onTracksChanged: (Tracks) -> Unit = {},
         onBufferingChanged: (Boolean) -> Unit = {},
+        onIsPlayingChanged: (Boolean) -> Unit = {},
+        onVideoFormatChanged: (Format?) -> Unit = {},
+        onPlaybackEnded: () -> Unit = {},
         onError: (String) -> Unit
     ): ExoPlayer {
         release()
 
         val selector = DefaultTrackSelector(context).apply {
             applyBandwidthProfile(this, profile)
+            if (preferredSubtitleLang.isNotBlank()) {
+                parameters = buildUponParameters()
+                    .setPreferredTextLanguage(preferredSubtitleLang)
+                    .build()
+            }
         }
         trackSelector = selector
 
@@ -99,10 +112,20 @@ class Media3PlayerEngine @Inject constructor(
         exoPlayer.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 onTracksChanged(tracks)
+                onVideoFormatChanged(exoPlayer.videoFormat)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 onBufferingChanged(playbackState == Player.STATE_BUFFERING)
+                if (playbackState == Player.STATE_READY) {
+                    onVideoFormatChanged(exoPlayer.videoFormat)
+                } else if (playbackState == Player.STATE_ENDED) {
+                    onPlaybackEnded()
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                onIsPlayingChanged(isPlaying)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -187,8 +210,19 @@ class Media3PlayerEngine @Inject constructor(
         applyBandwidthProfile(selector, profile)
     }
 
+    fun setPreferredSubtitleLanguage(lang: String) {
+        val selector = trackSelector ?: return
+        val builder = selector.buildUponParameters()
+        if (lang.isNotBlank()) {
+            builder.setPreferredTextLanguage(lang)
+        } else {
+            builder.setPreferredTextLanguage(null)
+        }
+        selector.parameters = builder.build()
+    }
+
     fun setPlaybackSpeed(speed: Float) {
-        player?.playbackParameters = PlaybackParameters(speed)
+        player?.playbackParameters = PlaybackParameters(speed.coerceIn(0.25f, 3.0f))
     }
 
     fun setSubtitleEnabled(enabled: Boolean) {
@@ -207,7 +241,8 @@ class Media3PlayerEngine @Inject constructor(
                     val label = when (trackType) {
                         C.TRACK_TYPE_VIDEO -> {
                             val h = format.height
-                            if (h > 0) "${h}p" else "تلقائي"
+                            val kbps = if (format.bitrate > 0) " (${format.bitrate / 1000} kbps)" else ""
+                            if (h > 0) "${h}p$kbps" else "تلقائي"
                         }
                         C.TRACK_TYPE_AUDIO -> {
                             listOfNotNull(format.language, format.label).joinToString(" • ").ifBlank { "مسار صوتي ${i + 1}" }

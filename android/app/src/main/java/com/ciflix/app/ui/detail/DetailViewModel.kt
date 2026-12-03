@@ -283,11 +283,16 @@ class DetailViewModel @Inject constructor(
             0L
         }
 
+        val orderedEpisodes = current.seasons
+            .flatMap { it.episodes }
+            .sortedWith(compareBy({ it.season }, { it.episode }))
+
         playbackSessionStore.startSession(
             ActivePlaybackSession(
                 mediaId = compositeKey,
                 mediaKey = mediaKey,
                 title = displayTitle,
+                baseTitle = current.title,
                 posterUrl = current.posterUrl,
                 episodeId = ep?.id,
                 season = ep?.season,
@@ -296,7 +301,8 @@ class DetailViewModel @Inject constructor(
                 sources = sources,
                 selectedSourceIndex = selectedIndex,
                 externalSubtitles = subsFlow.value,
-                resumePositionMs = resumeMs
+                resumePositionMs = resumeMs,
+                episodesQueue = orderedEpisodes
             )
         )
         sheetFlow.value = false
