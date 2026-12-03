@@ -133,4 +133,17 @@ class Phase3PlayerLogicTest {
         assertEquals("ep2", updated.episodeId)
         assertEquals("https://cinemana.shabakaty.com/", updated.sources.first().headers["Referer"])
     }
+
+    @Test
+    fun `seekbar fraction and clamped skip helpers behave accurately`() {
+        assertEquals(0.0f, PlayerUiLogic.computeSeekFractionFromX(-25f, 1000f), 0.001f)
+        assertEquals(0.5f, PlayerUiLogic.computeSeekFractionFromX(500f, 1000f), 0.001f)
+        assertEquals(1.0f, PlayerUiLogic.computeSeekFractionFromX(1200f, 1000f), 0.001f)
+
+        assertEquals(60_000L, PlayerUiLogic.computeSeekPositionMs(0.5f, 120_000L))
+        assertEquals(95_000L, PlayerUiLogic.skipClamped(10_000L, 85_000L, 120_000L))
+        assertEquals(0L, PlayerUiLogic.skipClamped(5_000L, -10_000L, 120_000L))
+        assertEquals(120_000L, PlayerUiLogic.skipClamped(115_000L, 10_000L, 120_000L))
+        assertEquals(20f, SubtitleSizePreset.MEDIUM.sizeSp, 0.001f)
+    }
 }

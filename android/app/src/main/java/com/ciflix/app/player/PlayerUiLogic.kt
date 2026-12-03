@@ -24,6 +24,16 @@ enum class VideoResizeMode(
     }
 }
 
+enum class SubtitleSizePreset(
+    val labelAr: String,
+    val sizeSp: Float
+) {
+    SMALL("صغير", 16f),
+    MEDIUM("متوسط", 20f),
+    LARGE("كبير", 24f),
+    XLARGE("ضخم", 28f)
+}
+
 enum class PlayerGestureKind {
     NONE,
     BRIGHTNESS,
@@ -37,7 +47,7 @@ data class AdjacentEpisodes(
 )
 
 object PlayerUiLogic {
-    val PLAYBACK_SPEEDS: List<Float> = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+    val PLAYBACK_SPEEDS: List<Float> = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 
     fun formatDurationMs(ms: Long): String {
         val totalSec = (ms / 1000L).coerceAtLeast(0L)
@@ -91,10 +101,25 @@ object PlayerUiLogic {
         containerWidthPx: Float
     ): Long {
         if (durationMs <= 1L || containerWidthPx <= 1f) return startPositionMs.coerceAtLeast(0L)
-        // Standard physical screen direction: dragging right seeks forward, dragging left seeks backward
+        // Standard physical LTR screen direction: dragging right seeks forward, dragging left seeks backward
         val maxWindowMs = minOf(durationMs, 180_000L).coerceAtLeast(30_000L)
         val offsetMs = ((dragDeltaX / containerWidthPx) * maxWindowMs).toLong()
         return (startPositionMs + offsetMs).coerceIn(0L, durationMs)
+    }
+
+    fun computeSeekFractionFromX(touchX: Float, widthPx: Float): Float {
+        if (widthPx <= 1f) return 0f
+        return (touchX / widthPx).coerceIn(0f, 1f)
+    }
+
+    fun computeSeekPositionMs(fraction: Float, durationMs: Long): Long {
+        if (durationMs <= 1L) return 0L
+        return (fraction.coerceIn(0f, 1f) * durationMs.toFloat()).toLong().coerceIn(0L, durationMs)
+    }
+
+    fun skipClamped(currentMs: Long, deltaMs: Long, durationMs: Long): Long {
+        if (durationMs <= 1L) return 0L
+        return (currentMs + deltaMs).coerceIn(0L, durationMs)
     }
 
     fun formatSeekDeltaBadge(deltaMs: Long): String {
