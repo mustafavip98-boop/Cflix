@@ -8,17 +8,13 @@ import com.ciflix.app.domain.model.EpisodeItem
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@OptIn(UnstableApi::class)
 enum class VideoResizeMode(
     val labelAr: String,
     val resizeModeInt: Int
 ) {
-    @OptIn(UnstableApi::class)
     FIT("ملائم", AspectRatioFrameLayout.RESIZE_MODE_FIT),
-
-    @OptIn(UnstableApi::class)
     ZOOM("ملء الشاشة", AspectRatioFrameLayout.RESIZE_MODE_ZOOM),
-
-    @OptIn(UnstableApi::class)
     FILL("تمديد", AspectRatioFrameLayout.RESIZE_MODE_FILL);
 
     fun next(): VideoResizeMode = when (this) {
