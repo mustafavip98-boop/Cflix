@@ -53,9 +53,9 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew testDebugUnitTest --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2 2>&1 | tee /tmp/gradle-test.log; then
-            echo "=== EXACT ERROR SUMMARY ==="
-            grep -nE "^e: |> Task .* FAILED|FAILURE:|What went wrong:|AssertionError|RuntimeException|Execution failed" /tmp/gradle-test.log -A 4 | tail -n 45 || true
-            find app/build/test-results -name "*.xml" -exec grep -Hn -C 2 "<failure\|<error" {} + 2>/dev/null | head -n 40 || true
+            echo "=== EXACT ERROR LINES ==="
+            grep -E "e: file://|e: |AssertionError|Exception:|FAILED" /tmp/gradle-test.log | tail -n 15 || true
+            find app/build/test-results -name "*.xml" -exec grep -Hn -C 1 "<failure\|<error" {} + 2>/dev/null | tail -n 15 || true
             exit 1
           fi
 
