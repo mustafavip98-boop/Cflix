@@ -1,0 +1,6 @@
+{
+  "name": "CifliX",
+  "description": "منصة سينمائية متكاملة للأفلام والمسلسلات مع محرك إضافات متعدد البروتوكولات ومشغل بث تكيفي",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
