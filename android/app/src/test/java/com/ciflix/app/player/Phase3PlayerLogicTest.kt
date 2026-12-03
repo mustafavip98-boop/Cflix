@@ -12,7 +12,7 @@ import org.junit.Test
 class Phase3PlayerLogicTest {
 
     @Test
-    fun `VideoResizeMode cycles FIT -> ZOOM -> FILL -> FIT cleanly`() {
+    fun `VideoResizeMode cycles FIT to ZOOM to FILL to FIT cleanly`() {
         assertEquals(VideoResizeMode.ZOOM, VideoResizeMode.FIT.next())
         assertEquals(VideoResizeMode.FILL, VideoResizeMode.ZOOM.next())
         assertEquals(VideoResizeMode.FIT, VideoResizeMode.FILL.next())
