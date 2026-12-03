@@ -253,7 +253,7 @@ fun HomeScreen(
             items(state.pluginSections, key = { "plugin_${it.id}" }) { section ->
                 MediaSectionRail(
                     title = section.title,
-                    subtitle = section.pluginName,
+                    subtitle = (section.totalCount ?: section.items.size).takeIf { it > 0 }?.let { "$it عمل" },
                     items = section.items,
                     watchedMediaIds = state.watchedMediaIds,
                     progressByMediaId = state.progressByMediaId,

@@ -13,6 +13,7 @@ import com.ciflix.app.domain.model.StreamContainer
 import com.ciflix.app.domain.model.StreamSource
 import com.ciflix.app.domain.model.SubtitleTrack
 import com.ciflix.app.domain.util.MediaDomainUtils
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import com.ciflix.app.plugins.JsonSourceAdapter
 import com.ciflix.app.plugins.NuvioAddonAdapter
 import com.ciflix.app.plugins.NuvioRepositoryAdapter
@@ -138,7 +139,12 @@ class NuvioAndJsonEngines @Inject constructor(
                 else listOf(
                     HomeCatalogSection(
                         id = "${plugin.id}_json",
-                        title = plugin.name,
+                        title = SectionTitleSanitizer.cleanSectionTitle(
+                            rawTitle = root["title"]?.jsonPrimitive?.contentOrNull
+                                ?: root["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                            pluginName = plugin.name,
+                            extraAliases = listOf(plugin.id, plugin.manifestId)
+                        ),
                         pluginId = plugin.id,
                         pluginName = plugin.name,
                         protocol = plugin.protocol,
@@ -167,7 +173,11 @@ class NuvioAndJsonEngines @Inject constructor(
                                 sections.add(
                                     HomeCatalogSection(
                                         id = "${plugin.id}_${catType}_$catId",
-                                        title = "$catName — ${plugin.name}",
+                                        title = SectionTitleSanitizer.cleanSectionTitle(
+                                            rawTitle = catName,
+                                            pluginName = plugin.name,
+                                            extraAliases = listOf(plugin.id, plugin.manifestId)
+                                        ),
                                         pluginId = plugin.id,
                                         pluginName = plugin.name,
                                         protocol = plugin.protocol,
@@ -193,7 +203,11 @@ class NuvioAndJsonEngines @Inject constructor(
                             sections.add(
                                 HomeCatalogSection(
                                     id = "${plugin.id}_catalog",
-                                    title = plugin.name,
+                                    title = SectionTitleSanitizer.cleanSectionTitle(
+                                        rawTitle = catJson["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                                        pluginName = plugin.name,
+                                        extraAliases = listOf(plugin.id, plugin.manifestId)
+                                    ),
                                     pluginId = plugin.id,
                                     pluginName = plugin.name,
                                     protocol = plugin.protocol,

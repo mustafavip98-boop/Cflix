@@ -4,6 +4,7 @@ import com.ciflix.app.domain.model.HomeCatalogSection
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.model.ProtocolKind
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import com.ciflix.app.ui.search.SearchQueryMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,5 +124,74 @@ class PremiumUpgradeLogicTest {
         assertTrue(liveSuggestions.contains("Avatar Way of Water"))
         assertTrue(liveSuggestions.contains("Avengers Endgame"))
         assertFalse(liveSuggestions.contains("خيال علمي"))
+    }
+
+    @Test
+    fun `section title sanitizer removes plugin names across dashes brackets and prefixes without touching clean titles`() {
+        val plugin = "Shabakaty Cinemana"
+        assertEquals(
+            "الأفلام المميزة",
+            SectionTitleSanitizer.cleanSectionTitle("الأفلام المميزة – Shabakaty Cinemana", plugin)
+        )
+        assertEquals(
+            "المسلسلات المميزة",
+            SectionTitleSanitizer.cleanSectionTitle("المسلسلات المميزة — Shabakaty Cinemana", plugin)
+        )
+        assertEquals(
+            "عالم الشعودة 4K",
+            SectionTitleSanitizer.cleanSectionTitle("عالم الشعودة 4K – Shabakaty Cinemana", plugin)
+        )
+        assertEquals(
+            "Trending Movies",
+            SectionTitleSanitizer.cleanSectionTitle("Trending Movies - shabakaty-cinemana", plugin)
+        )
+        assertEquals(
+            "مسلسلات أنمي",
+            SectionTitleSanitizer.cleanSectionTitle("مسلسلات أنمي (Cinemana)", plugin)
+        )
+        assertEquals(
+            "Top Series",
+            SectionTitleSanitizer.cleanSectionTitle("Shabakaty Cinemana: Top Series", plugin)
+        )
+        assertEquals(
+            "أفلام أكشن - 2025",
+            SectionTitleSanitizer.cleanSectionTitle("أفلام أكشن - 2025", plugin)
+        )
+        assertEquals(
+            "Sci-Fi & Fantasy",
+            SectionTitleSanitizer.cleanSectionTitle("Sci-Fi & Fantasy", plugin)
+        )
+        assertEquals(
+            "أحدث الإضافات",
+            SectionTitleSanitizer.cleanSectionTitle("Shabakaty Cinemana", plugin)
+        )
+    }
+
+    @Test
+    fun `home catalog organizer strips plugin name from visible section title while keeping internal plugin metadata`() {
+        val items = listOf(makeMedia("1", "فيلم مميز", type = MediaType.MOVIE))
+        val rawSection = HomeCatalogSection(
+            id = "sec_cinemana_featured",
+            title = "الأفلام المميزة – Shabakaty Cinemana",
+            pluginId = "cs_cinemana",
+            pluginName = "Shabakaty Cinemana",
+            protocol = ProtocolKind.CLOUDSTREAM_REPOSITORY,
+            items = items
+        )
+
+        val organized = HomeCatalogOrganizer.organize(
+            rawSections = listOf(rawSection),
+            history = emptyList(),
+            favorites = emptyList(),
+            quickFilter = HomeQuickFilter.ALL,
+            selectedGenre = null
+        )
+
+        val visibleSection = organized.pluginSections.first()
+        val fullSection = organized.fullSectionsById.getValue("sec_cinemana_featured")
+        assertEquals("الأفلام المميزة", visibleSection.title)
+        assertEquals("الأفلام المميزة", fullSection.title)
+        assertEquals("cs_cinemana", visibleSection.pluginId)
+        assertEquals("Shabakaty Cinemana", visibleSection.pluginName)
     }
 }

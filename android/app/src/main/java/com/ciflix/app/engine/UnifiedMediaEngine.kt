@@ -6,6 +6,7 @@ import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.model.ProtocolKind
 import com.ciflix.app.domain.repository.PluginRepository
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -84,7 +85,11 @@ class UnifiedMediaEngine @Inject constructor(
                 (id.startsWith("curated_") && rawSectionHasNext.values.any { it })
             sectionFeedRegistry[id] = SectionFeedSnapshot(
                 id = id,
-                title = sec.title,
+                title = SectionTitleSanitizer.cleanSectionTitle(
+                    rawTitle = sec.title,
+                    pluginName = sec.pluginName,
+                    extraAliases = listOf(sec.pluginId)
+                ),
                 pluginName = sec.pluginName,
                 items = mergedItems,
                 canLoadMore = existing?.canLoadMore ?: pagerCanMore,

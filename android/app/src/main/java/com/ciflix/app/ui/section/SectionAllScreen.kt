@@ -135,15 +135,9 @@ fun SectionAllScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val metaSub = buildList {
-                            if (state.pluginName.isNotBlank()) add(state.pluginName)
-                            if (state.filteredItems.isNotEmpty()) {
-                                add("${state.filteredItems.size} نتيجة")
-                            }
-                        }.joinToString("  •  ")
-                        if (metaSub.isNotBlank()) {
+                        if (state.filteredItems.isNotEmpty()) {
                             Text(
-                                text = metaSub,
+                                text = "${state.filteredItems.size} نتيجة",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = CifliXAmber,
                                 fontWeight = FontWeight.SemiBold,

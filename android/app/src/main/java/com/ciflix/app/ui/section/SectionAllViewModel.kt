@@ -8,6 +8,7 @@ import androidx.navigation.toRoute
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.repository.LibraryRepository
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import com.ciflix.app.engine.SectionFeedSnapshot
 import com.ciflix.app.engine.UnifiedMediaEngine
 import com.ciflix.app.ui.navigation.CifliXRoute
@@ -80,10 +81,17 @@ class SectionAllViewModel @Inject constructor(
             if (frac >= 0.90f) watchedIds.add(entry.mediaId)
         }
 
+        val resolvedPluginName = feed?.pluginName.orEmpty()
+        val cleanTitle = SectionTitleSanitizer.cleanSectionTitle(
+            rawTitle = feed?.title?.ifBlank { route.title } ?: route.title,
+            pluginName = resolvedPluginName,
+            extraAliases = listOfNotNull(feed?.sourceSection?.pluginId)
+        )
+
         SectionAllUiState(
             sectionId = sectionId,
-            title = feed?.title?.ifBlank { route.title } ?: route.title,
-            pluginName = feed?.pluginName.orEmpty(),
+            title = cleanTitle,
+            pluginName = resolvedPluginName,
             items = allItems,
             filteredItems = filtered,
             selectedTypeFilter = typeFilter,
@@ -100,7 +108,10 @@ class SectionAllViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = SectionAllUiState(
             sectionId = sectionId,
-            title = route.title
+            title = SectionTitleSanitizer.cleanSectionTitle(
+                rawTitle = route.title,
+                pluginName = feedFlow.value?.pluginName.orEmpty()
+            )
         )
     )
 

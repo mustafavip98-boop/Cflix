@@ -10,6 +10,7 @@ import com.ciflix.app.domain.model.ProtocolKind
 import com.ciflix.app.domain.model.SeasonGroup
 import com.ciflix.app.domain.repository.CloudStreamRepository
 import com.ciflix.app.domain.util.MediaDomainUtils
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.Episode
 import com.lagradost.cloudstream3.LoadResponse
@@ -87,7 +88,11 @@ class CloudStreamProtocolEngine @Inject constructor(
                         sections.add(
                             HomeCatalogSection(
                                 id = "${pluginKey}_${api.name}_${hpList.name.hashCode()}",
-                                title = if (hpList.name.isNotBlank()) "${hpList.name} — ${api.name}" else api.name,
+                                title = SectionTitleSanitizer.cleanSectionTitle(
+                                    rawTitle = hpList.name,
+                                    pluginName = api.name,
+                                    extraAliases = listOf(pluginKey)
+                                ),
                                 pluginId = pluginKey,
                                 pluginName = api.name,
                                 protocol = ProtocolKind.CLOUDSTREAM_REPOSITORY,

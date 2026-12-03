@@ -7,6 +7,7 @@ import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.model.ProtocolKind
 import com.ciflix.app.domain.model.WatchHistoryItem
+import com.ciflix.app.domain.util.SectionTitleSanitizer
 import com.ciflix.app.ui.components.ContinueWatchingCardModel
 import kotlin.math.roundToInt
 
@@ -295,7 +296,13 @@ object HomeCatalogOrganizer {
             if (filteredFull.isEmpty()) {
                 null
             } else {
+                val cleanTitle = SectionTitleSanitizer.cleanSectionTitle(
+                    rawTitle = section.title,
+                    pluginName = section.pluginName,
+                    extraAliases = listOf(section.pluginId)
+                )
                 val fullSec = section.copy(
+                    title = cleanTitle,
                     items = filteredFull,
                     totalCount = filteredFull.size
                 )
