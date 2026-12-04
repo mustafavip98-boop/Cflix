@@ -1,8 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "downloadUrl": "https://github.com/mustafavip98-boop/Cflix/releases/download/v1.0.1/app-release.apk",
-  "releaseNotes": "تفعيل نظام التحديث التلقائي داخل تطبيق CifliX والتحقق الأمني من الحزمة والتوقيع مع الحفاظ على بيانات المستخدم والإضافات.",
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "downloadUrl": "https://github.com/mustafavip98-boop/Cflix/releases/download/v1.0.2/app-release.apk",
+  "releaseNotes": "تحديث CifliX v1.0.2 للتحقق من نظام التحديث التلقائي وتنزيل الحزمة والتحقق من SHA-256 والتوقيع مع الحفاظ الكامل على بيانات المستخدم والإضافات.",
   "mandatory": false,
-  "sha256": "dec3941c50679a06222690d428bea9b02b169042ca0353e2576464b71621ad91"
+  "sha256": "98a628b9f3d08e7ecf2f1b381284b09dd0bfce650c6dae144aa8b12b093bb6d3"
 }
