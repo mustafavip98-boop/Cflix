@@ -72,6 +72,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -97,6 +99,9 @@ import com.ciflix.app.ui.theme.CifliXSurface
 import com.ciflix.app.ui.theme.CifliXSurfaceElevated
 import com.ciflix.app.ui.theme.CifliXTextPrimary
 import com.ciflix.app.ui.theme.CifliXTextSecondary
+import com.ciflix.app.ui.update.CifliXUpdateDialog
+import com.ciflix.app.ui.update.UpdateViewModel
+import com.ciflix.app.update.UpdateUiState
 
 private data class BottomNavItem(
     val label: String,
@@ -155,10 +160,15 @@ private val phoneBottomTabs = listOf(
 )
 
 @Composable
-fun CifliXNavHost() {
+fun CifliXNavHost(
+    updateViewModel: UpdateViewModel = hiltViewModel()
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val isUpdateDialogOpen by updateViewModel.isDialogOpen.collectAsStateWithLifecycle()
+    val dismissedOptionalVersionCode by updateViewModel.dismissedOptionalVersionCode.collectAsStateWithLifecycle()
 
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -191,7 +201,11 @@ fun CifliXNavHost() {
                     onOpenSection = { sectionId, title ->
                         navController.navigate(CifliXRoute.SectionAll(sectionId = sectionId, title = title))
                     },
-                    bottomPadding = tabBottomPadding
+                    bottomPadding = tabBottomPadding,
+                    updateState = updateState,
+                    dismissedUpdateVersionCode = dismissedOptionalVersionCode,
+                    onUpdateNowClick = updateViewModel::startDownloadAndShowDialog,
+                    onDismissUpdateBanner = updateViewModel::dismissOptionalBanner
                 )
             }
             composable<CifliXRoute.Search> {
@@ -210,7 +224,13 @@ fun CifliXNavHost() {
                 PluginsScreen(bottomPadding = tabBottomPadding)
             }
             composable<CifliXRoute.Settings> {
-                SettingsScreen(bottomPadding = tabBottomPadding)
+                SettingsScreen(
+                    bottomPadding = tabBottomPadding,
+                    installedVersionName = updateViewModel.installedInfo.versionName,
+                    installedVersionCode = updateViewModel.installedInfo.versionCode,
+                    updateState = updateState,
+                    onCheckForUpdates = updateViewModel::checkManuallyOrOpenActive
+                )
             }
             composable<CifliXRoute.SectionAll>(
                 enterTransition = {
@@ -294,6 +314,30 @@ fun CifliXNavHost() {
                         tab.navigate(navController)
                     }
                 }
+            )
+        }
+
+        val isMandatoryUpdateActive = when (val s = updateState) {
+            is UpdateUiState.Available -> s.manifest.mandatory
+            is UpdateUiState.Downloading -> s.manifest.mandatory
+            is UpdateUiState.Verifying -> s.manifest.mandatory
+            is UpdateUiState.ReadyToInstall -> s.manifest.mandatory
+            is UpdateUiState.InstallerLaunched -> s.manifest.mandatory
+            is UpdateUiState.Error -> s.manifest?.mandatory == true
+            else -> false
+        }
+
+        if (isUpdateDialogOpen || isMandatoryUpdateActive) {
+            CifliXUpdateDialog(
+                state = updateState,
+                installedVersionName = updateViewModel.installedInfo.versionName,
+                installedVersionCode = updateViewModel.installedInfo.versionCode,
+                onStartDownload = updateViewModel::startDownload,
+                onCancelDownload = updateViewModel::cancelDownload,
+                onInstallClick = updateViewModel::triggerInstallOrRequestPermission,
+                onRefreshPermission = updateViewModel::refreshInstallPermission,
+                onRetryCheck = updateViewModel::checkManually,
+                onDismiss = updateViewModel::closeDialogIfAllowed
             )
         }
     }

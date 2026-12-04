@@ -13,11 +13,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -35,16 +42,22 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ciflix.app.domain.model.BandwidthMode
 import com.ciflix.app.ui.theme.CifliXAmber
+import com.ciflix.app.ui.theme.CifliXAmberSoft
 import com.ciflix.app.ui.theme.CifliXBlack
 import com.ciflix.app.ui.theme.CifliXCardBorder
 import com.ciflix.app.ui.theme.CifliXSurfaceElevated
 import com.ciflix.app.ui.theme.CifliXTextPrimary
 import com.ciflix.app.ui.theme.CifliXTextSecondary
+import com.ciflix.app.update.UpdateUiState
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     bottomPadding: Dp = 0.dp,
+    installedVersionName: String = "1.0.0",
+    installedVersionCode: Int = 1,
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    onCheckForUpdates: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
@@ -222,6 +235,93 @@ fun SettingsScreen(
                             checkedTrackColor = CifliXAmber
                         )
                     )
+                }
+            }
+        }
+
+        item(key = "settings_updates") {
+            val statusSubtitle = when (updateState) {
+                UpdateUiState.Checking -> "جاري التحقق من وجود تحديثات..."
+                is UpdateUiState.Available -> "يتوفر تحديث جديد v${updateState.manifest.versionName}"
+                is UpdateUiState.Downloading -> "جاري تنزيل التحديث (${updateState.progressPercent}%)..."
+                is UpdateUiState.Verifying -> "جاري التحقق الأمني من حزمة التحديث..."
+                is UpdateUiState.ReadyToInstall -> "التحديث v${updateState.manifest.versionName} جاهز للتثبيت"
+                is UpdateUiState.InstallerLaunched -> "تم فتح مثبت النظام للتحديث v${updateState.manifest.versionName}"
+                is UpdateUiState.UpToDate -> "تطبيقك محدث على أحدث إصدار (v$installedVersionName)"
+                UpdateUiState.NotConfigured -> "نظام التحديث جاهز بانتظار ربط رابط update.json"
+                UpdateUiState.Idle, is UpdateUiState.Error ->
+                    "الإصدار المثبت حالياً: v$installedVersionName ($installedVersionCode)"
+            }
+
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.38f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "تحديثات CifliX",
+                                color = CifliXTextPrimary,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = statusSubtitle,
+                                color = CifliXTextSecondary,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        Surface(
+                            color = CifliXAmberSoft,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(0.8.dp, CifliXAmber.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "v$installedVersionName",
+                                color = CifliXAmber,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = onCheckForUpdates,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CifliXAmber,
+                            contentColor = Color.Black
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when (updateState) {
+                                is UpdateUiState.ReadyToInstall -> "تثبيت التحديث"
+                                is UpdateUiState.Downloading, is UpdateUiState.Verifying -> "عرض حالة التحديث"
+                                else -> "التحقق من وجود تحديث"
+                            },
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }

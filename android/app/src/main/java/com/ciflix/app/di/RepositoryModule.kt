@@ -8,6 +8,8 @@ import com.ciflix.app.domain.repository.CloudStreamRepository
 import com.ciflix.app.domain.repository.LibraryRepository
 import com.ciflix.app.domain.repository.PluginRepository
 import com.ciflix.app.domain.repository.SettingsRepository
+import com.ciflix.app.update.AndroidApkPlatformBridge
+import com.ciflix.app.update.ApkPlatformBridge
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -33,4 +35,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCloudStreamRepository(impl: CloudStreamRepositoryImpl): CloudStreamRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindApkPlatformBridge(impl: AndroidApkPlatformBridge): ApkPlatformBridge
 }

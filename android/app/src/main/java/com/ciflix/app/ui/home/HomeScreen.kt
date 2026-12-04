@@ -81,6 +81,8 @@ import com.ciflix.app.ui.theme.CifliXSurfaceElevated
 import com.ciflix.app.ui.theme.CifliXSurfaceVariant
 import com.ciflix.app.ui.theme.CifliXTextPrimary
 import com.ciflix.app.ui.theme.CifliXTextSecondary
+import com.ciflix.app.ui.update.HomeUpdateBanner
+import com.ciflix.app.update.UpdateUiState
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -92,6 +94,10 @@ fun HomeScreen(
     onOpenPlugins: () -> Unit,
     onOpenSection: (sectionId: String, title: String) -> Unit,
     bottomPadding: Dp = 0.dp,
+    updateState: UpdateUiState = UpdateUiState.Idle,
+    dismissedUpdateVersionCode: Int? = null,
+    onUpdateNowClick: () -> Unit = {},
+    onDismissUpdateBanner: (Int) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -135,6 +141,14 @@ fun HomeScreen(
                         selectedFilter = state.selectedQuickFilter,
                         onSelectFilter = viewModel::selectQuickFilter,
                         onRefreshClick = { viewModel.refresh(force = true) }
+                    )
+
+                    HomeUpdateBanner(
+                        state = updateState,
+                        dismissedVersionCode = dismissedUpdateVersionCode,
+                        onUpdateNowClick = onUpdateNowClick,
+                        onDismissClick = onDismissUpdateBanner,
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
 
                     when {
