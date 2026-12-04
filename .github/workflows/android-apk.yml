@@ -34,25 +34,26 @@ jobs:
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Cache Gradle packages
+      - name: Cache Gradle dependencies and wrapper
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-gradle-v2-${{ hashFiles('android/**/*.gradle*', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '.github/workflows/android-apk.yml') }}
           restore-keys: |
+            ${{ runner.os }}-gradle-v2-
             ${{ runner.os }}-gradle-
 
-      - name: Grant gradlew execute permission
-        run: chmod +x gradlew
+      - name: Grant gradlew and retry script permissions
+        run: chmod +x gradlew scripts/gradle-retry.sh
 
       - name: Run Unit Tests
         env:
           CIFLIX_TMDB_API_KEY: ${{ secrets.CIFLIX_TMDB_API_KEY }}
         run: |
           set -o pipefail
-          if ! ./gradlew testDebugUnitTest --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2 2>&1 | tee /tmp/gradle-test.log; then
+          if ! bash scripts/gradle-retry.sh testDebugUnitTest --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2 2>&1 | tee /tmp/gradle-test.log; then
             echo "=== EXACT ERROR LINES ==="
             grep -E "e: file://|e: |AssertionError|Exception:|FAILED" /tmp/gradle-test.log | tail -n 15 || true
             find app/build/test-results -name "*.xml" -exec grep -Hn -C 1 "<failure\|<error" {} + 2>/dev/null | tail -n 15 || true
@@ -62,9 +63,10 @@ jobs:
       - name: Build Debug APK
         env:
           CIFLIX_TMDB_API_KEY: ${{ secrets.CIFLIX_TMDB_API_KEY }}
-        run: ./gradlew assembleDebug --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
+        run: bash scripts/gradle-retry.sh assembleDebug --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
 
       - name: Build and Verify Signed Release APK
+        id: release-apk
         env:
           CIFLIX_KEYSTORE_BASE64: ${{ secrets.CIFLIX_KEYSTORE_BASE64 }}
           CIFLIX_KEYSTORE_PASSWORD: ${{ secrets.CIFLIX_KEYSTORE_PASSWORD }}
@@ -85,6 +87,7 @@ jobs:
           done
 
           if [ "$set_count" -eq 0 ]; then
+            echo "built=false" >> "$GITHUB_OUTPUT"
             echo "Release signing secrets are not configured yet; skipping Release APK build (Debug APK uses debug signing only for testing)."
             exit 0
           fi
@@ -101,7 +104,7 @@ jobs:
 
           CIFLIX_REQUIRE_RELEASE_SIGNING=true \
           CIFLIX_KEYSTORE_PATH="$KEYSTORE_TMP" \
-            ./gradlew assembleRelease --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
+            bash scripts/gradle-retry.sh assembleRelease --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
 
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$APK_PATH" ]; then
@@ -117,15 +120,18 @@ jobs:
           "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | grep -E "^package:" || true
           sha256sum "$APK_PATH"
 
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
       - name: Upload Debug APK Artifact (Testing Only)
         uses: actions/upload-artifact@v4
         with:
           name: CifliX-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload Signed Release APK Artifact (if built)
+      - name: Upload Signed Release APK Artifact
+        if: steps.release-apk.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: CifliX-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: ignore
+          if-no-files-found: error
