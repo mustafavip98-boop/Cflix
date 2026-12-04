@@ -13,6 +13,7 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -47,7 +48,7 @@ class UpdateSystemTest {
         var archiveMetadata: ApkArchiveMetadata?,
         var installPermissionGranted: Boolean = true,
         var installerLaunchResult: Boolean = true,
-        var deviceSdkInt: Int = 34
+        var simulatedDeviceSdk: Int = 34
     ) : ApkPlatformBridge {
         var installerLaunchedFile: File? = null
         var unknownSourcesSettingsOpenedCount = 0
@@ -74,7 +75,7 @@ class UpdateSystemTest {
             return true
         }
 
-        override fun getDeviceSdkInt(): Int = deviceSdkInt
+        override fun getDeviceSdkInt(): Int = simulatedDeviceSdk
     }
 
     @Before
@@ -438,7 +439,7 @@ class UpdateSystemTest {
         val launchedWithoutPerm = manager.triggerInstallOrRequestPermission()
         assertFalse(launchedWithoutPerm)
         assertEquals(1, bridge.unknownSourcesSettingsOpenedCount)
-        assertEquals(null, bridge.installerLaunchedFile)
+        assertNull(bridge.installerLaunchedFile)
 
         // User grants permission and resumes app
         bridge.installPermissionGranted = true
