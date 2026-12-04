@@ -10,6 +10,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: android
@@ -153,10 +155,26 @@ jobs:
           done
 
           echo "=== Release APK Package Metadata & SHA-256 ==="
-          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | grep -E "^package:" || true
-          sha256sum "$APK_PATH"
+          BADGING_LINE="$("$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | grep -E "^package:" | head -n 1 || true)"
+          echo "$BADGING_LINE"
+          APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          echo "APK SHA-256: $APK_SHA256"
+
+          PARSED_META="$(python3 -c 'import re, sys; m = re.search(r"name=\x27([^\x27]+)\x27\s+versionCode=\x27(\d+)\x27\s+versionName=\x27([^\x27]+)\x27", sys.argv[1]); sys.exit(1) if not m else print(f"{m.group(1)}|{m.group(2)}|{m.group(3)}")' "$BADGING_LINE")"
+          PKG_NAME="${PARSED_META%%|*}"
+          REST="${PARSED_META#*|}"
+          VER_CODE="${REST%%|*}"
+          VER_NAME="${REST#*|}"
+
+          if [ "$PKG_NAME" != "com.ciflix.app" ]; then
+            echo "::error::Unexpected Release applicationId: $PKG_NAME (expected com.ciflix.app)"
+            exit 1
+          fi
 
           echo "built=true" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
 
       - name: Upload Debug APK Artifact (Testing Only)
         uses: actions/upload-artifact@v4
@@ -171,3 +189,69 @@ jobs:
           name: CifliX-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release & Sync update.json
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.release-apk.outputs.built == 'true'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER_CODE: ${{ steps.release-apk.outputs.version_code }}
+          VER_NAME: ${{ steps.release-apk.outputs.version_name }}
+          APK_SHA256: ${{ steps.release-apk.outputs.apk_sha256 }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="v${VER_NAME}"
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+
+          if [ "$TAG" = "v1.0.0" ] || [ "$VER_CODE" -le 1 ]; then
+            echo "Baseline release $TAG (versionCode=$VER_CODE) is protected; skipping automated overwrite."
+            exit 0
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists; updating app-release.apk asset."
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            echo "Creating GitHub Release $TAG with signed app-release.apk..."
+            gh release create "$TAG" "$APK_PATH" \
+              --title "CifliX $TAG" \
+              --notes "إصدار CifliX $TAG (رمز الإصدار $VER_CODE) — موقّع بمفتاح Release الدائم."
+          fi
+
+          python3 -c '
+          import json, os
+          ver_code = int(os.environ["VER_CODE"])
+          ver_name = os.environ["VER_NAME"]
+          sha256 = os.environ["APK_SHA256"].strip().lower()
+          repo = os.environ["REPO_SLUG"]
+          download_url = f"https://github.com/{repo}/releases/download/v{ver_name}/app-release.apk"
+          notes = (
+              "تفعيل نظام التحديث التلقائي داخل تطبيق CifliX والتحقق الأمني من الحزمة والتوقيع مع الحفاظ على بيانات المستخدم والإضافات."
+              if ver_name == "1.0.1"
+              else f"تحديث CifliX v{ver_name} مع تحسينات في الأداء والاستقرار والحفاظ على بيانات المستخدم."
+          )
+          payload = {
+              "versionCode": ver_code,
+              "versionName": ver_name,
+              "downloadUrl": download_url,
+              "releaseNotes": notes,
+              "mandatory": False,
+              "sha256": sha256,
+          }
+          with open("update.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          '
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain -- update.json)" ]; then
+            git add update.json
+            git commit -m "chore(release): update update.json for $TAG [skip ci]"
+            BRANCH="${GITHUB_REF_NAME:-main}"
+            git pull --rebase origin "$BRANCH" || true
+            git push origin "HEAD:${BRANCH}"
+          else
+            echo "update.json already matches $TAG."
+          fi

@@ -469,4 +469,26 @@ class UpdateSystemTest {
         assertFalse(UpdateLogic.isValidUpdateUrl("ftp://example.com/CifliX.apk"))
         assertFalse(UpdateLogic.isValidUpdateUrl(""))
     }
+
+    @Test
+    fun configuredCentralUrlAndRootManifestJsonAreValid() {
+        assertEquals(
+            "https://raw.githubusercontent.com/mustafavip98-boop/Cflix/main/update.json",
+            UpdateConfig.UPDATE_MANIFEST_URL
+        )
+        assertTrue(UpdateLogic.isValidUpdateUrl(UpdateConfig.UPDATE_MANIFEST_URL))
+
+        val candidates = listOf(
+            File("../../update.json"),
+            File("../update.json"),
+            File("update.json")
+        )
+        val rootManifestFile = candidates.firstOrNull { it.exists() }
+            ?: error("update.json not found in repository root")
+
+        val parsed = UpdateLogic.parseAndValidateManifest(rootManifestFile.readText(), json)
+        assertTrue(parsed.versionCode >= 1)
+        assertTrue(parsed.downloadUrl.startsWith("https://github.com/mustafavip98-boop/Cflix/releases/download/"))
+        assertEquals(64, parsed.sha256.length)
+    }
 }
