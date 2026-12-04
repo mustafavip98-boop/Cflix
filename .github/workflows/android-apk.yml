@@ -64,7 +64,7 @@ jobs:
           CIFLIX_TMDB_API_KEY: ${{ secrets.CIFLIX_TMDB_API_KEY }}
         run: ./gradlew assembleDebug --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
 
-      - name: Prepare Signed Release APK (when signing secrets are configured)
+      - name: Build and Verify Signed Release APK
         env:
           CIFLIX_KEYSTORE_BASE64: ${{ secrets.CIFLIX_KEYSTORE_BASE64 }}
           CIFLIX_KEYSTORE_PASSWORD: ${{ secrets.CIFLIX_KEYSTORE_PASSWORD }}
@@ -72,21 +72,58 @@ jobs:
           CIFLIX_KEY_PASSWORD: ${{ secrets.CIFLIX_KEY_PASSWORD }}
           CIFLIX_TMDB_API_KEY: ${{ secrets.CIFLIX_TMDB_API_KEY }}
         run: |
-          if [ -n "$CIFLIX_KEYSTORE_BASE64" ] && [ -n "$CIFLIX_KEYSTORE_PASSWORD" ] && [ -n "$CIFLIX_KEY_ALIAS" ] && [ -n "$CIFLIX_KEY_PASSWORD" ]; then
-            echo "$CIFLIX_KEYSTORE_BASE64" | base64 --decode > /tmp/ciflix-release.jks
-            CIFLIX_KEYSTORE_PATH=/tmp/ciflix-release.jks ./gradlew assembleRelease --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m"
-            rm -f /tmp/ciflix-release.jks
-          else
-            echo "Release signing secrets not configured; skipping release APK."
+          set -euo pipefail
+          set_count=0
+          missing=""
+          for name in CIFLIX_KEYSTORE_BASE64 CIFLIX_KEYSTORE_PASSWORD CIFLIX_KEY_ALIAS CIFLIX_KEY_PASSWORD; do
+            val="${!name:-}"
+            if [ -n "$val" ]; then
+              set_count=$((set_count + 1))
+            else
+              missing="$missing $name"
+            fi
+          done
+
+          if [ "$set_count" -eq 0 ]; then
+            echo "Release signing secrets are not configured yet; skipping Release APK build (Debug APK uses debug signing only for testing)."
+            exit 0
           fi
 
-      - name: Upload Debug APK Artifact
+          if [ "$set_count" -lt 4 ]; then
+            echo "::error::Incomplete Release signing secrets. Missing:$missing"
+            exit 1
+          fi
+
+          KEYSTORE_TMP="/tmp/ciflix-release.jks"
+          trap 'rm -f "$KEYSTORE_TMP"' EXIT
+          printf '%s' "$CIFLIX_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_TMP"
+          chmod 600 "$KEYSTORE_TMP"
+
+          CIFLIX_REQUIRE_RELEASE_SIGNING=true \
+          CIFLIX_KEYSTORE_PATH="$KEYSTORE_TMP" \
+            ./gradlew assembleRelease --console=plain -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m" -Dorg.gradle.workers.max=2
+
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected signed APK not found at $APK_PATH"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/35.0.0"
+          echo "=== Verifying Release APK Signature (apksigner) ==="
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK_PATH"
+
+          echo "=== Release APK Package Metadata & SHA-256 ==="
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | grep -E "^package:" || true
+          sha256sum "$APK_PATH"
+
+      - name: Upload Debug APK Artifact (Testing Only)
         uses: actions/upload-artifact@v4
         with:
           name: CifliX-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload Release APK Artifact (if built)
+      - name: Upload Signed Release APK Artifact (if built)
         uses: actions/upload-artifact@v4
         with:
           name: CifliX-release-apk

@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import java.util.Properties
 
 plugins {
@@ -23,6 +24,8 @@ val releaseKeyAlias = System.getenv("CIFLIX_KEY_ALIAS")
     ?: keystoreProps.getProperty("keyAlias")
 val releaseKeyPassword = System.getenv("CIFLIX_KEY_PASSWORD")
     ?: keystoreProps.getProperty("keyPassword")
+val requireReleaseSigning = System.getenv("CIFLIX_REQUIRE_RELEASE_SIGNING")
+    ?.equals("true", ignoreCase = true) == true
 
 val localPropsFile = rootProject.file("local.properties")
 val localProps = Properties().apply {
@@ -49,18 +52,40 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
     }
 
+    val releaseSigningFields = listOf(
+        releaseStorePath,
+        releaseStorePassword,
+        releaseKeyAlias,
+        releaseKeyPassword
+    )
+    val hasAnyReleaseSigningField = releaseSigningFields.any { !it.isNullOrBlank() }
+    val hasAllReleaseSigningFields = releaseSigningFields.all { !it.isNullOrBlank() }
+
+    if (hasAnyReleaseSigningField && !hasAllReleaseSigningFields) {
+        throw GradleException(
+            "Incomplete Release signing configuration: provide all four of storeFile/CIFLIX_KEYSTORE_PATH, storePassword/CIFLIX_KEYSTORE_PASSWORD, keyAlias/CIFLIX_KEY_ALIAS, and keyPassword/CIFLIX_KEY_PASSWORD."
+        )
+    }
+
     signingConfigs {
-        if (!releaseStorePath.isNullOrBlank() &&
-            !releaseStorePassword.isNullOrBlank() &&
-            !releaseKeyAlias.isNullOrBlank() &&
-            !releaseKeyPassword.isNullOrBlank()
-        ) {
+        if (hasAllReleaseSigningFields) {
+            val resolvedStoreFile = rootProject.file(releaseStorePath!!)
+            if (requireReleaseSigning && !resolvedStoreFile.isFile) {
+                throw GradleException("Release keystore file not found at configured path.")
+            }
             create("release") {
-                storeFile = file(releaseStorePath)
+                storeFile = resolvedStoreFile
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
+        } else if (requireReleaseSigning) {
+            throw GradleException(
+                "CIFLIX_REQUIRE_RELEASE_SIGNING=true is set, but Release keystore credentials are missing."
+            )
         }
     }
 

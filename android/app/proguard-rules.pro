@@ -8,6 +8,7 @@
 -keepclasseswithmembers class com.ciflix.app.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class com.ciflix.app.update.UpdateManifest { *; }
 
 # OkHttp
 -dontwarn okhttp3.**
