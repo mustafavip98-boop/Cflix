@@ -98,7 +98,8 @@ jobs:
           fi
 
           KEYSTORE_TMP="/tmp/ciflix-release.jks"
-          trap 'rm -f "$KEYSTORE_TMP"' EXIT
+          DEX_TMP="$(mktemp -d)"
+          trap 'rm -rf "$KEYSTORE_TMP" "$DEX_TMP"' EXIT
           printf '%s' "$CIFLIX_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_TMP"
           chmod 600 "$KEYSTORE_TMP"
 
@@ -115,6 +116,41 @@ jobs:
           BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/35.0.0"
           echo "=== Verifying Release APK Signature (apksigner) ==="
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$APK_PATH"
+
+          echo "=== Verifying Release DEX Classes for CloudStream CS3 Plugins ==="
+          unzip -j -o "$APK_PATH" 'classes*.dex' -d "$DEX_TMP" >/dev/null
+          DEX_COUNT=$(ls -1 "$DEX_TMP"/classes*.dex 2>/dev/null | wc -l)
+          echo "Release DEX files count: $DEX_COUNT"
+          DEX_LIST_FILE="$DEX_TMP/descriptors.txt"
+          : > "$DEX_LIST_FILE"
+          for dex in "$DEX_TMP"/classes*.dex; do
+            "$BUILD_TOOLS_DIR/dexdump" "$dex" | grep "Class descriptor" >> "$DEX_LIST_FILE"
+          done
+
+          for desc in \
+            "Lkotlin/collections/SetsKt;" \
+            "Lkotlin/collections/MapsKt;" \
+            "Lkotlin/collections/CollectionsKt;" \
+            "Lkotlin/collections/ArraysKt;" \
+            "Lkotlin/text/StringsKt;" \
+            "Lkotlin/ranges/RangesKt;" \
+            "Lkotlin/sequences/SequencesKt;" \
+            "Lkotlin/enums/EnumEntriesKt;" \
+            "Lkotlin/coroutines/intrinsics/IntrinsicsKt;" \
+            "Lkotlin/jvm/internal/Intrinsics;" \
+            "Lkotlinx/coroutines/BuildersKt;" \
+            "Lokhttp3/OkHttpClient;" \
+            "Lorg/jsoup/Jsoup;" \
+            "Lcom/lagradost/cloudstream3/MainAPI;" \
+            "Lcom/lagradost/cloudstream3/plugins/BasePlugin;" \
+            "Lcom/lagradost/nicehttp/Requests;"; do
+            if grep -Fq "'$desc'" "$DEX_LIST_FILE"; then
+              echo "DEX OK: $desc"
+            else
+              echo "::error::Missing required runtime class in Release DEX: $desc"
+              exit 1
+            fi
+          done
 
           echo "=== Release APK Package Metadata & SHA-256 ==="
           "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK_PATH" | grep -E "^package:" || true
