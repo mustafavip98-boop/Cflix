@@ -248,7 +248,7 @@ fun SettingsScreen(
                 is UpdateUiState.ReadyToInstall -> "التحديث v${updateState.manifest.versionName} جاهز للتثبيت"
                 is UpdateUiState.InstallerLaunched -> "تم فتح مثبت النظام للتحديث v${updateState.manifest.versionName}"
                 is UpdateUiState.UpToDate -> "تطبيقك محدث على أحدث إصدار (v$installedVersionName)"
-                UpdateUiState.NotConfigured -> "نظام التحديث جاهز بانتظار ربط رابط update.json"
+                UpdateUiState.NotConfigured -> "خادم التحديث غير مربوط بعد (رابط update.json فارغ)"
                 UpdateUiState.Idle, is UpdateUiState.Error ->
                     "الإصدار المثبت حالياً: v$installedVersionName ($installedVersionCode)"
             }

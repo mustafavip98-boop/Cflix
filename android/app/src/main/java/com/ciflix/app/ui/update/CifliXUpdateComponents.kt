@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -451,15 +450,19 @@ fun CifliXUpdateDialog(
                     }
 
                     UpdateUiState.NotConfigured -> {
-                        CifliXUpdateEmblem(icon = Icons.Rounded.AutoAwesome)
-                        Text(
-                            text = "نظام التحديثات جاهز",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = CifliXTextPrimary,
-                            fontWeight = FontWeight.ExtraBold
+                        CifliXUpdateEmblem(
+                            icon = Icons.Rounded.SystemUpdate,
+                            accentColor = CifliXOrange
                         )
                         Text(
-                            text = "الإصدار الحالي المثبت هو v$installedVersionName ($installedVersionCode).\nالتطبيق جاهز لاستقبال التحديثات فور ربط رابط update.json الرسمي.",
+                            text = "رابط خادم التحديثات غير مضبوط",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = CifliXTextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "لم يتم الاتصال بخادم التحديثات أو تنزيل أي حزمة لأن رابط update.json فارغ حالياً في الإعداد المركزي.\nالإصدار المثبت حالياً: v$installedVersionName ($installedVersionCode).",
                             style = MaterialTheme.typography.bodyMedium,
                             color = CifliXTextSecondary,
                             textAlign = TextAlign.Center
