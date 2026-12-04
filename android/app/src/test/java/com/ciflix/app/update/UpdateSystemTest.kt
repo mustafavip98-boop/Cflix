@@ -487,8 +487,74 @@ class UpdateSystemTest {
             ?: error("update.json not found in repository root")
 
         val parsed = UpdateLogic.parseAndValidateManifest(rootManifestFile.readText(), json)
-        assertTrue(parsed.versionCode >= 1)
+        assertTrue(parsed.versionCode >= 2)
         assertTrue(parsed.downloadUrl.startsWith("https://github.com/mustafavip98-boop/Cflix/releases/download/"))
         assertEquals(64, parsed.sha256.length)
+    }
+
+    @Test
+    fun upgradeFromV101ToV102FollowsRedirectVerifiesShaAndLaunchesInstaller() = runTest {
+        val apkBytes = ByteArray(96 * 1024) { idx -> (idx % 199).toByte() }
+        val sha = UpdateLogic.computeBytesSha256(apkBytes)
+        val releaseAssetUrl = server.url("/releases/download/v1.0.2/app-release.apk").toString()
+        val cdnRedirectUrl = server.url("/cdn-assets/v1.0.2/app-release.apk").toString()
+
+        server.enqueue(
+            MockResponse().setBody(
+                manifestJson(
+                    versionCode = 3,
+                    versionName = "1.0.2",
+                    downloadUrl = releaseAssetUrl,
+                    sha256 = sha,
+                    releaseNotes = "تحديث CifliX v1.0.2",
+                    mandatory = false
+                )
+            )
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(302)
+                .addHeader("Location", cdnRedirectUrl)
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(Buffer().write(apkBytes))
+        )
+
+        val bridge = FakeApkPlatformBridge(
+            dir = updatesDir,
+            installedInfo = sampleInstalled(versionCode = 2, versionName = "1.0.1"),
+            archiveMetadata = ApkArchiveMetadata(
+                packageName = "com.ciflix.app",
+                versionCode = 3,
+                minSdkVersion = 26,
+                signingCertSha256Set = setOf(defaultCertSha)
+            ),
+            installPermissionGranted = true
+        )
+
+        val manager = createManager(bridge)
+        manager.checkForUpdates(userInitiated = false)
+
+        val available = manager.uiState.value as UpdateUiState.Available
+        assertEquals(3, available.manifest.versionCode)
+        assertEquals("1.0.2", available.manifest.versionName)
+
+        manager.executeDownloadAndVerify(available.manifest)
+        val ready = manager.uiState.value as UpdateUiState.ReadyToInstall
+        assertEquals(apkBytes.size.toLong(), ready.apkSizeBytes)
+        assertTrue(ready.permissionGranted)
+
+        assertTrue(manager.triggerInstallOrRequestPermission())
+        assertTrue(manager.uiState.value is UpdateUiState.InstallerLaunched)
+        assertEquals(UpdateConfig.UPDATE_APK_FILE_NAME, bridge.installerLaunchedFile?.name)
+
+        bridge.installedInfo = sampleInstalled(versionCode = 3, versionName = "1.0.2")
+        manager.refreshInstallPermission()
+        val upToDate = manager.uiState.value as UpdateUiState.UpToDate
+        assertEquals(3, upToDate.currentVersionCode)
+        assertEquals("1.0.2", upToDate.currentVersionName)
+        assertFalse(File(updatesDir, UpdateConfig.UPDATE_APK_FILE_NAME).exists())
     }
 }
