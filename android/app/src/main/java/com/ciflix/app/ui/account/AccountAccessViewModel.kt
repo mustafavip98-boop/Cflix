@@ -35,10 +35,17 @@ class AccountAccessViewModel @Inject constructor(
         }
         _uiState.value = _uiState.value.copy(isBusy = true, message = null, isError = false)
         accountService.signInWithEmail(email, password).addOnCompleteListener { task ->
-            _uiState.value = if (task.isSuccessful) {
-                AccountAccessUiState(
-                    email = task.result?.user?.email,
-                    displayName = task.result?.user?.displayName,
+            val user = task.result?.user
+            if (task.isSuccessful && user != null && !user.isEmailVerified) {
+                accountService.signOut()
+                _uiState.value = AccountAccessUiState(
+                    message = "بريدك غير مفعّل بعد. افتح رسالة CifliX واضغط رابط التفعيل ثم سجّل الدخول.",
+                    isError = true
+                )
+            } else if (task.isSuccessful && user != null) {
+                _uiState.value = AccountAccessUiState(
+                    email = user.email,
+                    displayName = user.displayName,
                     message = "تم تسجيل الدخول بنجاح."
                 )
             } else {
@@ -64,11 +71,21 @@ class AccountAccessViewModel @Inject constructor(
         accountService.registerWithEmail(name, email, password).addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 runCatching { accountService.sendEmailVerification() }
-                _uiState.value = AccountAccessUiState(
-                    email = accountService.currentUser?.email,
-                    displayName = name.trim(),
-                    message = "تم إنشاء الحساب. أرسلنا رسالة تحقق إلى بريدك الإلكتروني."
-                )
+                    .onSuccess {
+                        _uiState.value = AccountAccessUiState(
+                            email = accountService.currentUser?.email,
+                            displayName = name.trim(),
+                            message = "تم إنشاء الحساب. افتح بريدك واضغط رابط التفعيل قبل تسجيل الدخول."
+                        )
+                    }
+                    .onFailure { error ->
+                        _uiState.value = AccountAccessUiState(
+                            email = accountService.currentUser?.email,
+                            displayName = name.trim(),
+                            message = error.localizedMessage ?: "تعذر إرسال رابط التفعيل. أعد المحاولة.",
+                            isError = true
+                        )
+                    }
             } else {
                 _uiState.value = AccountAccessUiState(
                     message = task.exception?.localizedMessage ?: "تعذر إنشاء الحساب.",
