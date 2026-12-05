@@ -106,9 +106,9 @@ android {
                 "proguard-rules.pro"
             )
         }
-        debug {
-            applicationIdSuffix = ".debug"
-        }
+        // Use the registered Firebase application ID for Debug too, so Firebase Auth
+        // is initialized when the account sheet is opened in the test APK.
+        debug { }
     }
 
     buildFeatures {
