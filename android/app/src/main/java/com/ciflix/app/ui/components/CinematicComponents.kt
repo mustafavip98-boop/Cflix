@@ -317,7 +317,7 @@ fun SectionHeaderRow(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 18.sp,
-                        letterSpacing = (-0.2).sp
+                        letterSpacing = 0.sp
                     ),
                     fontWeight = FontWeight.ExtraBold,
                     color = CifliXTextPrimary,

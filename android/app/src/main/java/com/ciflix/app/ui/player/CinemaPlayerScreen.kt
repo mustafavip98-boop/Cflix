@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -129,6 +130,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
+import com.ciflix.app.R
 import com.ciflix.app.domain.model.EpisodeItem
 import com.ciflix.app.domain.model.StreamSource
 import com.ciflix.app.player.PlayerGestureKind
@@ -240,14 +242,19 @@ fun CinemaPlayerScreen(
     var doubleTapTapCount by remember { mutableIntStateOf(0) }
     var nextCountdownSec by remember { mutableIntStateOf(5) }
 
-    val captionStyle = remember {
+    val subtitleTypeface = remember(context) {
+        runCatching {
+            ResourcesCompat.getFont(context, R.font.ibm_plex_sans_arabic_bold)
+        }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    }
+    val captionStyle = remember(subtitleTypeface) {
         CaptionStyleCompat(
             AndroidColor.WHITE,
             AndroidColor.TRANSPARENT,
             AndroidColor.TRANSPARENT,
             CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
             AndroidColor.BLACK,
-            Typeface.DEFAULT_BOLD
+            subtitleTypeface
         )
     }
 
