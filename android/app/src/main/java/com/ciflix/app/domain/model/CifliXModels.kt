@@ -215,17 +215,5 @@ data class LibraryBookmarkItem(
 data class UserPreferences(
     val bandwidthMode: BandwidthMode = BandwidthMode.AUTO,
     val preferredSubtitleLang: String = "ar",
-    val autoPlayNextEpisode: Boolean = true,
-    val skipIntroAutomatically: Boolean = false,
-    val skipRecapAutomatically: Boolean = false,
-    val themeAccent: String = "gold",
-    val posterSize: String = "medium",
-    val downloadQuality: String = "720p",
-    val episodeNotifications: Boolean = true,
-    val subtitleFontSizeSp: Int = 20,
-    val subtitleFontFamily: String = "default",
-    val subtitleTextColor: String = "white",
-    val subtitleBackgroundAlpha: Float = 0f,
-    val subtitleBottomPadding: Float = 0.12f,
-    val librarySyncEnabled: Boolean = false
+    val autoPlayNextEpisode: Boolean = true
 )
