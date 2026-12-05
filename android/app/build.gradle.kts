@@ -1,4 +1,5 @@
 import org.gradle.api.GradleException
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.Properties
 
 plugins {
@@ -8,6 +9,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
+    id("com.google.gms.google-services")
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -37,6 +39,11 @@ val tmdbApiKey = (System.getenv("CIFLIX_TMDB_API_KEY")
     ?: System.getenv("TMDB_API_KEY")
     ?: localProps.getProperty("tmdbApiKey")
     ?: "").replace("\"", "\\\"")
+
+googleServices {
+    // The Firebase config is release-only until a separate debug Firebase app is registered.
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
+}
 
 android {
     namespace = "com.ciflix.app"
@@ -130,6 +137,10 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+
     val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.16.0")
