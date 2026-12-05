@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -423,7 +424,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsPreferenceCard(title: String, subtitle: String, content: @Composable Column.() -> Unit) {
+private fun SettingsPreferenceCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(color = CifliXSurfaceElevated, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, CifliXCardBorder), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, color = CifliXTextPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
