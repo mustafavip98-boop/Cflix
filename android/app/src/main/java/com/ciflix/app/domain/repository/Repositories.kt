@@ -32,18 +32,6 @@ interface SettingsRepository {
     suspend fun setBandwidthMode(mode: BandwidthMode)
     suspend fun setPreferredSubtitleLang(lang: String)
     suspend fun setAutoPlayNextEpisode(enabled: Boolean)
-    suspend fun setSkipIntro(enabled: Boolean)
-    suspend fun setSkipRecap(enabled: Boolean)
-    suspend fun setThemeAccent(value: String)
-    suspend fun setPosterSize(value: String)
-    suspend fun setDownloadQuality(value: String)
-    suspend fun setEpisodeNotifications(enabled: Boolean)
-    suspend fun setSubtitleFontSize(value: Int)
-    suspend fun setSubtitleFontFamily(value: String)
-    suspend fun setSubtitleTextColor(value: String)
-    suspend fun setSubtitleBackgroundAlpha(value: Float)
-    suspend fun setSubtitleBottomPadding(value: Float)
-    suspend fun setLibrarySyncEnabled(enabled: Boolean)
 }
 
 interface CloudStreamRepository {
