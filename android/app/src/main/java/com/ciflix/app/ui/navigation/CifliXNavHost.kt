@@ -1,5 +1,6 @@
 package com.ciflix.app.ui.navigation
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -18,23 +19,28 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,15 +56,21 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -172,7 +184,7 @@ fun CifliXNavHost(
 
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val tabBottomPadding = 78.dp + navBarBottom
+    val tabBottomPadding = 96.dp + navBarBottom
     val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
         scaleIn(initialScale = 0.99f, animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing))
     val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
@@ -348,66 +360,211 @@ private fun CifliXCinematicBottomBar(
     currentDestination: NavDestination?,
     onTabClick: (BottomNavItem) -> Unit
 ) {
-    val barShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    Surface(
-        color = Color.Transparent,
-        tonalElevation = 0.dp,
-        shadowElevation = 16.dp,
-        shape = barShape,
+    val barShape = RoundedCornerShape(28.dp)
+    val selectedIndex = phoneBottomTabs.indexOfFirst { it.isSelected(currentDestination) }
+        .coerceAtLeast(0)
+    val animatedTabIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = 380f
+        ),
+        label = "floatingDockActiveIndex"
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(barShape)
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        CifliXSurfaceElevated.copy(alpha = 0.97f),
-                        CifliXSurface.copy(alpha = 0.99f),
-                        CifliXBlack
+                        Color.Transparent,
+                        CifliXBlack.copy(alpha = 0.55f),
+                        CifliXBlack.copy(alpha = 0.88f)
                     )
                 )
             )
-            .border(
-                width = 0.8.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        CifliXCardBorder.copy(alpha = 0.85f),
-                        Color.Transparent
-                    )
-                ),
-                shape = barShape
-            )
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Subtle top amber sheen across the crest of the navigation dock
+        Box(
+            modifier = Modifier
+                .widthIn(max = 540.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    shadowElevation = 24.dp.toPx()
+                    shape = barShape
+                    clip = false
+                    ambientShadowColor = Color.Black
+                    spotShadowColor = CifliXAmber.copy(alpha = 0.24f)
+                }
+                .clip(barShape)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF171720).copy(alpha = 0.82f),
+                            Color(0xFF0E0E14).copy(alpha = 0.88f),
+                            Color(0xFF07070B).copy(alpha = 0.93f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            CifliXAmber.copy(alpha = 0.24f),
+                            Color.White.copy(alpha = 0.05f)
+                        )
+                    ),
+                    shape = barShape
+                )
+        ) {
+            // Optical frosted glass refraction & diffused golden light layer (uses real RenderEffect blur on Android 12+)
+            val glassBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            } else {
+                Modifier
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(glassBlurModifier)
+                    .drawBehind {
+                        val slotCount = phoneBottomTabs.size.coerceAtLeast(1)
+                        val slotWidth = size.width / slotCount
+                        val centerRatio = (animatedTabIndex + 0.5f) / slotCount
+                        // Account for RTL in NavHost layout direction
+                        val isRtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                        val glowX = if (isRtl) size.width * (1f - centerRatio) else size.width * centerRatio
+
+                        // Soft moving golden optical bloom inside the dark glass
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    CifliXAmber.copy(alpha = 0.26f),
+                                    CifliXAmber.copy(alpha = 0.09f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(glowX, size.height * 0.48f),
+                                radius = (slotWidth * 1.15f).coerceAtLeast(1f)
+                            ),
+                            radius = (slotWidth * 1.15f).coerceAtLeast(1f),
+                            center = Offset(glowX, size.height * 0.48f)
+                        )
+
+                        val coolSpecularRadius = (size.width * 0.45f).coerceAtLeast(1f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.11f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.18f, 0f),
+                                radius = coolSpecularRadius
+                            ),
+                            radius = coolSpecularRadius,
+                            center = Offset(size.width * 0.18f, 0f)
+                        )
+                    }
+            )
+
+            // Crisp top glass specular hairline rim
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
+                    .align(Alignment.TopCenter)
                     .background(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                CifliXAmber.copy(alpha = 0.24f),
+                                Color.White.copy(alpha = 0.24f),
+                                CifliXAmber.copy(alpha = 0.52f),
+                                Color.White.copy(alpha = 0.24f),
                                 Color.Transparent
                             )
                         )
                     )
             )
-            Row(
+
+            // Sliding golden active capsule + tab row
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                phoneBottomTabs.forEach { tab ->
-                    CifliXBottomTabButton(
-                        item = tab,
-                        selected = tab.isSelected(currentDestination),
-                        onClick = { onTabClick(tab) },
-                        modifier = Modifier.weight(1f)
-                    )
+                val tabCount = phoneBottomTabs.size.coerceAtLeast(1)
+                val slotWidth = maxWidth / tabCount
+
+                // Smoothly sliding glass-gold pill behind the active tab (RTL-aware via offset)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = slotWidth * animatedTabIndex)
+                        .width(slotWidth)
+                        .height(54.dp)
+                        .padding(horizontal = 3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        CifliXAmber.copy(alpha = 0.20f),
+                                        CifliXAmberSoft.copy(alpha = 0.55f),
+                                        CifliXAmber.copy(alpha = 0.08f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 0.9.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        CifliXAmber.copy(alpha = 0.62f),
+                                        CifliXAmber.copy(alpha = 0.18f)
+                                    )
+                                ),
+                                shape = RoundedCornerShape(22.dp)
+                            )
+                    ) {
+                        // Top luminous amber jewel accent on active pill
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 3.dp)
+                                .width(22.dp)
+                                .height(2.5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            CifliXAmber.copy(alpha = 0.5f),
+                                            Color(0xFFFFD885),
+                                            CifliXAmber.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    phoneBottomTabs.forEach { tab ->
+                        CifliXBottomTabButton(
+                            item = tab,
+                            selected = tab.isSelected(currentDestination),
+                            onClick = { onTabClick(tab) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -424,9 +581,14 @@ private fun CifliXBottomTabButton(
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    var isFocused by remember { mutableStateOf(false) }
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
+        targetValue = when {
+            isPressed -> 0.90f
+            isFocused -> 1.04f
+            else -> 1f
+        },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -434,49 +596,65 @@ private fun CifliXBottomTabButton(
         label = "bottomTabPressScale"
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.12f else 1f,
+        targetValue = if (selected) 1.12f else 0.98f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "bottomTabIconScale"
     )
-    val indicatorWidth by animateDpAsState(
-        targetValue = if (selected) 24.dp else 0.dp,
+    val iconOffsetY by animateDpAsState(
+        targetValue = if (selected) (-1.5).dp else 0.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "bottomTabIndicatorWidth"
+        label = "bottomTabIconOffsetY"
     )
-    val indicatorAlpha by animateFloatAsState(
+    val glowAlpha by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "bottomTabIndicatorAlpha"
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "bottomTabGlowAlpha"
     )
-    val pillBackground by animateColorAsState(
-        targetValue = if (selected) CifliXAmberSoft.copy(alpha = 0.95f) else Color.Transparent,
+    val pressOverlayAlpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.14f else 0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "bottomTabPressOverlay"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) Color(0xFFF6C453) else CifliXTextSecondary.copy(alpha = 0.88f),
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "bottomTabPillBg"
+        label = "bottomTabIconTint"
     )
-    val pillBorder by animateColorAsState(
-        targetValue = if (selected) CifliXAmber.copy(alpha = 0.36f) else Color.Transparent,
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) CifliXTextPrimary else CifliXTextSecondary.copy(alpha = 0.82f),
         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "bottomTabPillBorder"
+        label = "bottomTabLabelColor"
     )
-    val contentTint by animateColorAsState(
-        targetValue = if (selected) CifliXAmber else CifliXTextSecondary,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "bottomTabContentTint"
-    )
+
+    val focusBorderModifier = if (isFocused) {
+        Modifier.border(
+            width = 1.2.dp,
+            color = CifliXAmber.copy(alpha = 0.85f),
+            shape = RoundedCornerShape(22.dp)
+        )
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = modifier
+            .height(54.dp)
+            .padding(horizontal = 3.dp)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .then(focusBorderModifier)
+            .background(Color.White.copy(alpha = pressOverlayAlpha))
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable(interactionSource = interactionSource)
             .semantics { this.selected = selected }
             .clickable(
                 interactionSource = interactionSource,
@@ -487,32 +665,36 @@ private fun CifliXBottomTabButton(
                     onClick()
                 }
             )
-            .padding(vertical = 3.dp),
+            .padding(top = 6.dp, bottom = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .width(indicatorWidth)
-                .height(2.5.dp)
-                .alpha(indicatorAlpha)
-                .clip(CircleShape)
-                .background(CifliXAmber)
-        )
-
-        Box(
-            modifier = Modifier
-                .width(50.dp)
-                .height(30.dp)
-                .clip(CircleShape)
-                .background(pillBackground)
-                .border(width = 0.8.dp, color = pillBorder, shape = CircleShape),
+                .size(28.dp)
+                .offset(y = iconOffsetY)
+                .drawBehind {
+                    if (glowAlpha > 0.01f && size.minDimension > 0f) {
+                        val iconGlowRadius = (size.minDimension * 0.92f).coerceAtLeast(1f)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    CifliXAmber.copy(alpha = 0.38f * glowAlpha),
+                                    CifliXAmber.copy(alpha = 0.12f * glowAlpha),
+                                    Color.Transparent
+                                ),
+                                radius = iconGlowRadius
+                            ),
+                            radius = iconGlowRadius
+                        )
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                 contentDescription = item.label,
-                tint = contentTint,
+                tint = iconTint,
                 modifier = Modifier
                     .size(21.dp)
                     .graphicsLayer {
@@ -522,11 +704,13 @@ private fun CifliXBottomTabButton(
             )
         }
 
+        Spacer(Modifier.height(2.dp))
+
         Text(
             text = item.label,
-            color = contentTint,
+            color = labelColor,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 0.sp
             ),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

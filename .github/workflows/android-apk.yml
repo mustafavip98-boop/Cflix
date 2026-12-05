@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish GitHub Release and update update.json (after testing approval)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-apk:
@@ -191,7 +197,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release & Sync update.json
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.release-apk.outputs.built == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.release-apk.outputs.built == 'true'
         working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -204,7 +210,7 @@ jobs:
           TAG="v${VER_NAME}"
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
 
-          if [ "$TAG" = "v1.0.0" ] || [ "$TAG" = "v1.0.1" ] || [ "$VER_CODE" -le 2 ]; then
+          if [ "$TAG" = "v1.0.0" ] || [ "$TAG" = "v1.0.1" ] || [ "$TAG" = "v1.0.2" ] || [ "$VER_CODE" -le 3 ]; then
             echo "Published release $TAG (versionCode=$VER_CODE) is protected; skipping automated overwrite."
             exit 0
           fi
@@ -226,7 +232,9 @@ jobs:
           sha256 = os.environ["APK_SHA256"].strip().lower()
           repo = os.environ["REPO_SLUG"]
           download_url = f"https://github.com/{repo}/releases/download/v{ver_name}/app-release.apk"
-          if ver_name == "1.0.2":
+          if ver_name == "1.0.3":
+              notes = "تحديث CifliX v1.0.3 بتصميم شريط التنقل السفلي العائم الجديد مع الحفاظ على نظام التحديث التلقائي وجميع الوظائف وبيانات المستخدم."
+          elif ver_name == "1.0.2":
               notes = "تحديث CifliX v1.0.2 للتحقق من نظام التحديث التلقائي وتنزيل الحزمة والتحقق من SHA-256 والتوقيع مع الحفاظ الكامل على بيانات المستخدم والإضافات."
           elif ver_name == "1.0.1":
               notes = "تفعيل نظام التحديث التلقائي داخل تطبيق CifliX والتحقق الأمني من الحزمة والتوقيع مع الحفاظ على بيانات المستخدم والإضافات."

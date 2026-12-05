@@ -15,46 +15,72 @@ const BOTTOM_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
 ];
 
 export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
+  const activeIndex = Math.max(
+    0,
+    BOTTOM_ITEMS.findIndex((item) => item.id === activeTab)
+  );
+
   return (
-    <nav
-      aria-label="شريط التنقل السفلي"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0A0A0E]/92 backdrop-blur-xl shadow-[0_-12px_32px_rgba(0,0,0,0.75)] md:hidden"
-    >
-      <div className="mx-auto grid max-w-lg grid-cols-5 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1">
-        {BOTTOM_ITEMS.map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => onNavigate(id)}
-              className={`group relative flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] transition-all duration-200 active:scale-95 ${
-                active
-                  ? 'font-bold text-amber-400'
-                  : 'font-medium text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-[2.5px] rounded-full transition-all duration-300 ${
-                  active ? 'w-6 bg-amber-400 opacity-100' : 'w-0 bg-amber-400/0 opacity-0'
-                }`}
-              />
-              <span
-                className={`flex h-7 w-11 items-center justify-center rounded-full border transition-all duration-300 ${
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pt-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] md:hidden">
+      <nav
+        aria-label="شريط التنقل السفلي"
+        className="pointer-events-auto relative w-full max-w-[520px] overflow-hidden rounded-[28px] border border-white/20 bg-gradient-to-b from-[#171720]/82 via-[#0e0e14]/88 to-[#07070b]/94 p-1.5 shadow-[0_18px_42px_rgba(0,0,0,0.85),0_0_24px_rgba(229,169,60,0.14)] backdrop-blur-2xl"
+      >
+        {/* Top glass specular highlight */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent"
+        />
+
+        <div className="relative grid grid-cols-5 items-center">
+          {/* Sliding golden glass active pill (RTL-aware via inset-inline-start) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 bottom-0 w-1/5 px-0.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ insetInlineStart: `${activeIndex * 20}%` }}
+          >
+            <div className="relative h-full w-full rounded-[22px] border border-amber-400/50 bg-gradient-to-b from-amber-400/20 via-[#241B0B]/60 to-amber-500/5 shadow-[0_0_20px_rgba(229,169,60,0.22)]">
+              <span className="mx-auto mt-1 block h-[2.5px] w-5 rounded-full bg-gradient-to-r from-amber-400/60 via-amber-200 to-amber-400/60" />
+            </div>
+          </div>
+
+          {BOTTOM_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onNavigate(id)}
+                className={`group relative z-10 flex h-[54px] flex-col items-center justify-center gap-1 rounded-[22px] text-[10.5px] transition-all duration-200 active:scale-90 ${
                   active
-                    ? 'scale-105 border-amber-400/35 bg-amber-500/15 shadow-[0_0_14px_rgba(229,169,60,0.2)]'
-                    : 'border-transparent bg-transparent group-hover:bg-white/[0.04]'
+                    ? 'font-bold text-[#F6F6FA]'
+                    : 'font-medium text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                <Icon className={`h-[17px] w-[17px] transition-transform duration-300 ${active ? 'scale-105' : ''}`} />
-              </span>
-              <span className="whitespace-nowrap leading-none">{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+                <span
+                  className={`relative flex h-6 w-6 items-center justify-center transition-transform duration-300 ${
+                    active ? '-translate-y-0.5 scale-110' : 'scale-100'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-amber-400/35 blur-md"
+                    />
+                  )}
+                  <Icon
+                    className={`relative h-[19px] w-[19px] transition-colors duration-200 ${
+                      active ? 'text-[#F6C453]' : 'text-zinc-400 group-hover:text-zinc-200'
+                    }`}
+                  />
+                </span>
+                <span className="whitespace-nowrap leading-none">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
