@@ -87,6 +87,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -222,6 +223,7 @@ fun CinemaPlayerScreen(
     var activePanel by remember { mutableStateOf<PlayerPanelTab?>(null) }
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var subtitleSizePreset by remember { mutableStateOf(SubtitleSizePreset.MEDIUM) }
+    var subtitleVerticalPosition by remember { mutableFloatStateOf(0.12f) }
     var isLandscapeFullscreen by remember { mutableStateOf(true) }
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
     var resizeBadgeText by remember { mutableStateOf<String?>(null) }
@@ -391,7 +393,7 @@ fun CinemaPlayerScreen(
                             setApplyEmbeddedFontSizes(false)
                             setStyle(captionStyle)
                             setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
-                            setBottomPaddingFraction(if (controlsVisible && !locked) 0.16f else 0.06f)
+                            setBottomPaddingFraction(subtitleVerticalPosition)
                         }
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1488,28 +1490,38 @@ fun CinemaPlayerScreen(
                                                     style = MaterialTheme.typography.labelSmall
                                                 )
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                IconButton(
-                                                    onClick = {
-                                                        subtitleSizePreset = SubtitleSizePreset.entries[
-                                                            (subtitleSizePreset.ordinal - 1).coerceAtLeast(0)
-                                                        ]
-                                                    },
-                                                    enabled = subtitleSizePreset != SubtitleSizePreset.SMALL,
-                                                    modifier = Modifier.size(38.dp).background(Color.White.copy(alpha = 0.07f), CircleShape)
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Icon(Icons.Rounded.Remove, contentDescription = "تصغير الترجمة", tint = if (subtitleSizePreset == SubtitleSizePreset.SMALL) CifliXTextSecondary else CifliXAmber)
+                                                    Text("مكان ظهور الترجمة", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                                    Text(
+                                                        if (subtitleVerticalPosition >= 0.20f) "أعلى الشاشة" else if (subtitleVerticalPosition <= 0.08f) "أسفل الشاشة" else "متوسط",
+                                                        color = CifliXAmber,
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
                                                 }
-                                                IconButton(
-                                                    onClick = {
-                                                        subtitleSizePreset = SubtitleSizePreset.entries[
-                                                            (subtitleSizePreset.ordinal + 1).coerceAtMost(SubtitleSizePreset.entries.lastIndex)
-                                                        ]
-                                                    },
-                                                    enabled = subtitleSizePreset != SubtitleSizePreset.XLARGE,
-                                                    modifier = Modifier.size(38.dp).background(Color.White.copy(alpha = 0.07f), CircleShape)
+                                                Slider(
+                                                    value = subtitleVerticalPosition,
+                                                    onValueChange = { subtitleVerticalPosition = it },
+                                                    valueRange = 0.03f..0.38f,
+                                                    colors = androidx.compose.material3.SliderDefaults.colors(
+                                                        thumbColor = CifliXAmber,
+                                                        activeTrackColor = CifliXAmber,
+                                                        inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                                                    )
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
-                                                    Icon(Icons.Rounded.Add, contentDescription = "تكبير الترجمة", tint = if (subtitleSizePreset == SubtitleSizePreset.XLARGE) CifliXTextSecondary else CifliXAmber)
+                                                    Text("أسفل", color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
+                                                    Text("أعلى", color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
                                         }
