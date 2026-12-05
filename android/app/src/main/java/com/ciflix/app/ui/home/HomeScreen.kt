@@ -89,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.ui.account.AccountAccessSheet
+import com.ciflix.app.ui.account.AccountAccessViewModel
 import com.ciflix.app.ui.components.CifliXBrandLogo
 import com.ciflix.app.ui.components.CifliXHeroQualityTagsRow
 import com.ciflix.app.ui.components.ContinueWatchingCard
@@ -132,6 +133,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val accountViewModel: AccountAccessViewModel = hiltViewModel()
+    val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
     val pullState = rememberPullToRefreshState()
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     var showNotificationsSheet by remember { mutableStateOf(false) }
@@ -414,6 +417,7 @@ fun HomeScreen(
     if (showProfileSheet) {
         HomeProfileBottomSheet(
             state = state,
+            accountEmail = accountState.email,
             onDismiss = { showProfileSheet = false },
             onOpenLibrary = {
                 showProfileSheet = false
@@ -1230,6 +1234,7 @@ private fun HomeNotificationsBottomSheet(
 @Composable
 private fun HomeProfileBottomSheet(
     state: HomeUiState,
+    accountEmail: String?,
     onDismiss: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenPlugins: () -> Unit,
@@ -1279,7 +1284,10 @@ private fun HomeProfileBottomSheet(
             ) {
                 Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("تسجيل الدخول / حسابي", fontWeight = FontWeight.ExtraBold)
+                Text(
+                    text = if (accountEmail.isNullOrBlank()) "تسجيل الدخول / حسابي" else "حسابي • $accountEmail",
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
 
             // Real local user stats row
