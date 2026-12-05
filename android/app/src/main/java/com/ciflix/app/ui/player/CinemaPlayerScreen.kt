@@ -248,8 +248,8 @@ fun CinemaPlayerScreen(
 
     val subtitleTypeface = remember(context) {
         runCatching {
-            ResourcesCompat.getFont(context, R.font.ibm_plex_sans_arabic_bold)
-        }.getOrNull() ?: Typeface.DEFAULT_BOLD
+            ResourcesCompat.getFont(context, R.font.ibm_plex_sans_arabic_regular)
+        }.getOrNull() ?: Typeface.DEFAULT
     }
     val captionStyle = remember(subtitleTypeface) {
         CaptionStyleCompat(
@@ -414,7 +414,7 @@ fun CinemaPlayerScreen(
                         setApplyEmbeddedFontSizes(false)
                         setStyle(captionStyle)
                         setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
-                        setBottomPaddingFraction(if (controlsVisible && !locked) 0.16f else 0.06f)
+                        setBottomPaddingFraction(subtitleVerticalPosition)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
