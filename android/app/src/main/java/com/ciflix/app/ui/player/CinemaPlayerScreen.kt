@@ -224,6 +224,7 @@ fun CinemaPlayerScreen(
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var subtitleSizePreset by remember { mutableStateOf(SubtitleSizePreset.MEDIUM) }
     var subtitleVerticalPosition by remember { mutableFloatStateOf(0.12f) }
+    var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     var isLandscapeFullscreen by remember { mutableStateOf(true) }
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
     var resizeBadgeText by remember { mutableStateOf<String?>(null) }
@@ -373,6 +374,19 @@ fun CinemaPlayerScreen(
 
     val activeSource = sources.getOrNull(selectedSourceIndex)
 
+    LaunchedEffect(activePlayerView, subtitleVerticalPosition, subtitleSizePreset, captionStyle) {
+        activePlayerView?.subtitleView?.apply {
+            setApplyEmbeddedStyles(false)
+            setApplyEmbeddedFontSizes(false)
+            setStyle(captionStyle)
+            setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
+            setBottomPaddingFraction(subtitleVerticalPosition.coerceIn(0.02f, 0.42f))
+            invalidate()
+            requestLayout()
+        }
+    }
+
+
     // Physical LTR space for video surface, physical gestures, transport buttons, and seek bar
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
@@ -399,6 +413,8 @@ fun CinemaPlayerScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                    }.also { createdView ->
+                        activePlayerView = createdView
                     }
                 },
                 update = { view ->
@@ -1525,28 +1541,37 @@ fun CinemaPlayerScreen(
                                                 }
                                             }
                                         }
-                                        Row(
+                                        Column(
                                             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            SubtitleSizePreset.entries.forEach { preset ->
-                                                val isSel = preset == subtitleSizePreset
-                                                Surface(
-                                                    onClick = { subtitleSizePreset = preset },
-                                                    shape = RoundedCornerShape(9.dp),
-                                                    color = if (isSel) CifliXAmber else Color.White.copy(alpha = 0.06f),
-                                                    border = BorderStroke(1.dp, if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)),
-                                                    modifier = Modifier.weight(1f)
+                                            SubtitleSizePreset.entries.chunked(2).forEach { rowPresets ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
-                                                        Text(
-                                                            text = preset.labelAr,
-                                                            color = if (isSel) Color.Black else Color.White,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Bold,
-                                                            maxLines = 1
-                                                        )
+                                                    rowPresets.forEach { preset ->
+                                                        val isSel = preset == subtitleSizePreset
+                                                        Surface(
+                                                            onClick = { subtitleSizePreset = preset },
+                                                            shape = RoundedCornerShape(10.dp),
+                                                            color = if (isSel) CifliXAmber else Color.White.copy(alpha = 0.06f),
+                                                            border = BorderStroke(1.dp, if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)),
+                                                            modifier = Modifier.weight(1f)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                                                                Text(
+                                                                    text = preset.labelAr,
+                                                                    color = if (isSel) Color.Black else Color.White,
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
+                                                                )
+                                                            }
+                                                        }
                                                     }
+                                                    if (rowPresets.size == 1) Spacer(Modifier.weight(1f))
                                                 }
                                             }
                                         }
