@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "794496457251",
+    "project_id": "ciflix-eb533",
+    "storage_bucket": "ciflix-eb533.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:794496457251:android:92741bceb45cc71f5a2f96",
+        "android_client_info": {
+          "package_name": "com.ciflix.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDa6pnTW-ADOj3dmju-gNtVoSMlTi_MoSs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
