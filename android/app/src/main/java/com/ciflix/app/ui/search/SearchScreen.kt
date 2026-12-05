@@ -129,6 +129,7 @@ fun SearchScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = CifliXTextSecondary
                     )
+                    }
                 }
 
                 if (state.query.isNotBlank() && state.filteredResults.isNotEmpty()) {
