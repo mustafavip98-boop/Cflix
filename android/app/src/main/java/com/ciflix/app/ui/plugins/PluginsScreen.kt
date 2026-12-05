@@ -3,6 +3,7 @@ package com.ciflix.app.ui.plugins
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -93,10 +95,22 @@ fun PluginsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
+            Row(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Surface(
+                    color = CifliXAmberSoft,
+                    shape = RoundedCornerShape(13.dp),
+                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f)),
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Extension, contentDescription = null, tint = CifliXAmber, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 Text(
                     text = "الإضافات والمصادر",
                     style = MaterialTheme.typography.headlineMedium,
@@ -116,6 +130,7 @@ fun PluginsScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                }
             }
 
             Spacer(Modifier.width(10.dp))

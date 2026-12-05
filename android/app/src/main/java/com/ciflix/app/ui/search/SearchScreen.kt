@@ -113,7 +113,11 @@ fun SearchScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(color = CifliXAmberSoft, shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f)), modifier = Modifier.size(42.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, contentDescription = null, tint = CifliXAmber, modifier = Modifier.size(22.dp)) }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "البحث الذكي",
                         style = MaterialTheme.typography.headlineMedium,
@@ -125,6 +129,7 @@ fun SearchScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = CifliXTextSecondary
                     )
+                    }
                 }
 
                 if (state.query.isNotBlank() && state.filteredResults.isNotEmpty()) {

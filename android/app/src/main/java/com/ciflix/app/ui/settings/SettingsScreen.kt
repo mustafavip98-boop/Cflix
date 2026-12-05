@@ -20,6 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.AccountCircle
+import com.ciflix.app.ui.account.AccountAccessSheet
+import com.ciflix.app.ui.account.AccountAccessViewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -63,6 +69,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val accountViewModel: AccountAccessViewModel = hiltViewModel()
+    val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
+    var showAccountSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -98,6 +107,32 @@ fun SettingsScreen(
                     )
                 }
                 CifliXBrandLogo(textSize = 20.sp, xHeight = 24.dp)
+            }
+        }
+
+        item(key = "settings_account") {
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(color = CifliXAmber.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Rounded.AccountCircle, contentDescription = null, tint = CifliXAmber, modifier = Modifier.padding(12.dp).size(28.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (accountState.email.isNullOrBlank()) "حساب CifliX" else "حسابي", color = CifliXTextPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                        Text(accountState.email ?: "سجّل الدخول لمزامنة حسابك وبياناتك", color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(onClick = { showAccountSheet = true }, colors = ButtonDefaults.buttonColors(containerColor = CifliXAmber, contentColor = Color.Black), shape = RoundedCornerShape(12.dp)) {
+                        Text(if (accountState.email.isNullOrBlank()) "دخول" else "إدارة", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
@@ -332,4 +367,9 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showAccountSheet) {
+        AccountAccessSheet(onDismiss = { showAccountSheet = false })
+    }
 }
+

@@ -55,6 +55,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
@@ -85,6 +87,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -220,6 +223,8 @@ fun CinemaPlayerScreen(
     var activePanel by remember { mutableStateOf<PlayerPanelTab?>(null) }
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var subtitleSizePreset by remember { mutableStateOf(SubtitleSizePreset.MEDIUM) }
+    var subtitleVerticalPosition by remember { mutableFloatStateOf(0.12f) }
+    var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     var isLandscapeFullscreen by remember { mutableStateOf(true) }
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
     var resizeBadgeText by remember { mutableStateOf<String?>(null) }
@@ -244,8 +249,8 @@ fun CinemaPlayerScreen(
 
     val subtitleTypeface = remember(context) {
         runCatching {
-            ResourcesCompat.getFont(context, R.font.ibm_plex_sans_arabic_bold)
-        }.getOrNull() ?: Typeface.DEFAULT_BOLD
+            ResourcesCompat.getFont(context, R.font.ibm_plex_sans_arabic_regular)
+        }.getOrNull() ?: Typeface.DEFAULT
     }
     val captionStyle = remember(subtitleTypeface) {
         CaptionStyleCompat(
@@ -369,6 +374,19 @@ fun CinemaPlayerScreen(
 
     val activeSource = sources.getOrNull(selectedSourceIndex)
 
+    LaunchedEffect(activePlayerView, subtitleVerticalPosition, subtitleSizePreset, captionStyle) {
+        activePlayerView?.subtitleView?.apply {
+            setApplyEmbeddedStyles(false)
+            setApplyEmbeddedFontSizes(false)
+            setStyle(captionStyle)
+            setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
+            setBottomPaddingFraction(subtitleVerticalPosition.coerceIn(0.02f, 0.42f))
+            invalidate()
+            requestLayout()
+        }
+    }
+
+
     // Physical LTR space for video surface, physical gestures, transport buttons, and seek bar
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
@@ -389,12 +407,14 @@ fun CinemaPlayerScreen(
                             setApplyEmbeddedFontSizes(false)
                             setStyle(captionStyle)
                             setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
-                            setBottomPaddingFraction(if (controlsVisible && !locked) 0.16f else 0.06f)
+                            setBottomPaddingFraction(subtitleVerticalPosition)
                         }
                         layoutParams = ViewGroup.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
+                    }.also { createdView ->
+                        activePlayerView = createdView
                     }
                 },
                 update = { view ->
@@ -410,7 +430,7 @@ fun CinemaPlayerScreen(
                         setApplyEmbeddedFontSizes(false)
                         setStyle(captionStyle)
                         setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSizePreset.sizeSp)
-                        setBottomPaddingFraction(if (controlsVisible && !locked) 0.16f else 0.06f)
+                        setBottomPaddingFraction(subtitleVerticalPosition)
                     }
                 },
                 modifier = Modifier.fillMaxSize()
@@ -1468,45 +1488,66 @@ fun CinemaPlayerScreen(
                                             )
                                         }
 
-                                        Text(
-                                            text = "حجم خط الترجمة",
-                                            color = CifliXTextSecondary,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            modifier = Modifier.padding(bottom = 6.dp)
-                                        )
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                    Text(
+                                                        text = "حجم خط الترجمة",
+                                                        color = Color.White,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        text = "${subtitleSizePreset.labelAr} — ${subtitleSizePreset.sizeSp.toInt()} sp",
+                                                        color = CifliXTextSecondary,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(bottom = 12.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             SubtitleSizePreset.entries.forEach { preset ->
                                                 val isSel = preset == subtitleSizePreset
                                                 Surface(
                                                     onClick = { subtitleSizePreset = preset },
-                                                    shape = RoundedCornerShape(9.dp),
+                                                    shape = RoundedCornerShape(12.dp),
                                                     color = if (isSel) CifliXAmber else Color.White.copy(alpha = 0.06f),
-                                                    border = BorderStroke(
-                                                        1.dp,
-                                                        if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)
-                                                    ),
+                                                    border = BorderStroke(1.dp, if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)),
                                                     modifier = Modifier.weight(1f)
                                                 ) {
-                                                    Box(
-                                                        contentAlignment = Alignment.Center,
-                                                        modifier = Modifier.padding(vertical = 7.dp)
+                                                    Column(
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 11.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                                     ) {
                                                         Text(
                                                             text = preset.labelAr,
                                                             color = if (isSel) Color.Black else Color.White,
-                                                            style = MaterialTheme.typography.labelSmall,
+                                                            style = MaterialTheme.typography.labelLarge,
                                                             fontWeight = FontWeight.Bold,
                                                             maxLines = 1
+                                                        )
+                                                        Text(
+                                                            text = "${preset.sizeSp.toInt()}",
+                                                            color = if (isSel) Color.Black.copy(alpha = 0.72f) else CifliXTextSecondary,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Medium
                                                         )
                                                     }
                                                 }
                                             }
                                         }
+                                        }
+
 
                                         if (subtitleTrackOptions.isEmpty()) {
                                             Box(

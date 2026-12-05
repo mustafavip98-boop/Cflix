@@ -424,7 +424,8 @@ fun MediaPosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.width(126.dp),
     isWatched: Boolean = false,
-    progressFraction: Float? = null
+    progressFraction: Float? = null,
+    onPlayClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }

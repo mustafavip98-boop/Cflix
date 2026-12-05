@@ -92,7 +92,12 @@ fun LibraryScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(color = CifliXSurfaceVariant, shape = RoundedCornerShape(13.dp), border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f)), modifier = Modifier.size(42.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = CifliXAmber, modifier = Modifier.size(22.dp)) }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
                 text = "مكتبتي",
                 style = MaterialTheme.typography.headlineMedium,
                 color = CifliXTextPrimary,
@@ -103,6 +108,8 @@ fun LibraryScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = CifliXTextSecondary
             )
+                }
+            }
         }
 
         TabRow(
