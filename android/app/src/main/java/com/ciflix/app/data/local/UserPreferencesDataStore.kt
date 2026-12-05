@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -29,6 +31,18 @@ class UserPreferencesDataStore @Inject constructor(
         val SUBTITLE_LANG = stringPreferencesKey("preferred_subtitle_lang")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next_episode")
         val SEARCH_HISTORY = stringPreferencesKey("search_history_json")
+        val SKIP_INTRO = booleanPreferencesKey("skip_intro_automatically")
+        val SKIP_RECAP = booleanPreferencesKey("skip_recap_automatically")
+        val THEME_ACCENT = stringPreferencesKey("theme_accent")
+        val POSTER_SIZE = stringPreferencesKey("poster_size")
+        val DOWNLOAD_QUALITY = stringPreferencesKey("download_quality")
+        val EPISODE_NOTIFICATIONS = booleanPreferencesKey("episode_notifications")
+        val SUBTITLE_FONT_SIZE = intPreferencesKey("subtitle_font_size_sp")
+        val SUBTITLE_FONT_FAMILY = stringPreferencesKey("subtitle_font_family")
+        val SUBTITLE_TEXT_COLOR = stringPreferencesKey("subtitle_text_color")
+        val SUBTITLE_BACKGROUND_ALPHA = floatPreferencesKey("subtitle_background_alpha")
+        val SUBTITLE_BOTTOM_PADDING = floatPreferencesKey("subtitle_bottom_padding")
+        val LIBRARY_SYNC_ENABLED = booleanPreferencesKey("library_sync_enabled")
     }
 
     val preferences: Flow<UserPreferences> = context.ciflixDataStore.data.map { prefs ->
@@ -37,7 +51,19 @@ class UserPreferencesDataStore @Inject constructor(
         UserPreferences(
             bandwidthMode = mode,
             preferredSubtitleLang = prefs[Keys.SUBTITLE_LANG] ?: "ar",
-            autoPlayNextEpisode = prefs[Keys.AUTO_PLAY_NEXT] ?: true
+            autoPlayNextEpisode = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
+            skipIntroAutomatically = prefs[Keys.SKIP_INTRO] ?: false,
+            skipRecapAutomatically = prefs[Keys.SKIP_RECAP] ?: false,
+            themeAccent = prefs[Keys.THEME_ACCENT] ?: "gold",
+            posterSize = prefs[Keys.POSTER_SIZE] ?: "medium",
+            downloadQuality = prefs[Keys.DOWNLOAD_QUALITY] ?: "720p",
+            episodeNotifications = prefs[Keys.EPISODE_NOTIFICATIONS] ?: true,
+            subtitleFontSizeSp = prefs[Keys.SUBTITLE_FONT_SIZE] ?: 20,
+            subtitleFontFamily = prefs[Keys.SUBTITLE_FONT_FAMILY] ?: "default",
+            subtitleTextColor = prefs[Keys.SUBTITLE_TEXT_COLOR] ?: "white",
+            subtitleBackgroundAlpha = prefs[Keys.SUBTITLE_BACKGROUND_ALPHA] ?: 0f,
+            subtitleBottomPadding = prefs[Keys.SUBTITLE_BOTTOM_PADDING] ?: 0.12f,
+            librarySyncEnabled = prefs[Keys.LIBRARY_SYNC_ENABLED] ?: false
         )
     }
 
@@ -56,6 +82,19 @@ class UserPreferencesDataStore @Inject constructor(
     suspend fun setAutoPlayNextEpisode(enabled: Boolean) {
         context.ciflixDataStore.edit { it[Keys.AUTO_PLAY_NEXT] = enabled }
     }
+
+    suspend fun setSkipIntro(enabled: Boolean) { context.ciflixDataStore.edit { it[Keys.SKIP_INTRO] = enabled } }
+    suspend fun setSkipRecap(enabled: Boolean) { context.ciflixDataStore.edit { it[Keys.SKIP_RECAP] = enabled } }
+    suspend fun setThemeAccent(value: String) { context.ciflixDataStore.edit { it[Keys.THEME_ACCENT] = value } }
+    suspend fun setPosterSize(value: String) { context.ciflixDataStore.edit { it[Keys.POSTER_SIZE] = value } }
+    suspend fun setDownloadQuality(value: String) { context.ciflixDataStore.edit { it[Keys.DOWNLOAD_QUALITY] = value } }
+    suspend fun setEpisodeNotifications(enabled: Boolean) { context.ciflixDataStore.edit { it[Keys.EPISODE_NOTIFICATIONS] = enabled } }
+    suspend fun setSubtitleFontSize(value: Int) { context.ciflixDataStore.edit { it[Keys.SUBTITLE_FONT_SIZE] = value.coerceIn(14, 34) } }
+    suspend fun setSubtitleFontFamily(value: String) { context.ciflixDataStore.edit { it[Keys.SUBTITLE_FONT_FAMILY] = value } }
+    suspend fun setSubtitleTextColor(value: String) { context.ciflixDataStore.edit { it[Keys.SUBTITLE_TEXT_COLOR] = value } }
+    suspend fun setSubtitleBackgroundAlpha(value: Float) { context.ciflixDataStore.edit { it[Keys.SUBTITLE_BACKGROUND_ALPHA] = value.coerceIn(0f, 0.85f) } }
+    suspend fun setSubtitleBottomPadding(value: Float) { context.ciflixDataStore.edit { it[Keys.SUBTITLE_BOTTOM_PADDING] = value.coerceIn(0.02f, 0.42f) } }
+    suspend fun setLibrarySyncEnabled(enabled: Boolean) { context.ciflixDataStore.edit { it[Keys.LIBRARY_SYNC_ENABLED] = enabled } }
 
     suspend fun addSearchHistory(query: String) {
         val clean = query.trim().replace(Regex("\\s+"), " ")
