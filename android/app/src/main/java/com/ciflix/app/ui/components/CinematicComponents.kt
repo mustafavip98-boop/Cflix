@@ -424,7 +424,8 @@ fun MediaPosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.width(126.dp),
     isWatched: Boolean = false,
-    progressFraction: Float? = null
+    progressFraction: Float? = null,
+    onPlayClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -520,6 +521,25 @@ fun MediaPosterCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+
+            // In-poster quick play action. Uses the caller's real playback callback when supplied.
+            Surface(
+                onClick = { (onPlayClick ?: onClick).invoke() },
+                color = Color(0xD90A0A0E),
+                shape = CircleShape,
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.82f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier.align(Alignment.Center).size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "تشغيل " + item.title,
+                        tint = CifliXAmber,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
 
             // Quiet frosted type label top-start ("فيلم" / "مسلسل" / "أنمي")
