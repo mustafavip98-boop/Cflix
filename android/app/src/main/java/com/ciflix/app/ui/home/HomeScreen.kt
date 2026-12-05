@@ -329,6 +329,7 @@ fun HomeScreen(
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = compositeKeyOf,
                     onOpenMedia = onOpenMedia,
+                    onPlayMedia = onWatchNow,
                     onSeeAllClick = openSectionAction
                 )
             }
@@ -392,6 +393,7 @@ fun HomeScreen(
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = compositeKeyOf,
                     onOpenMedia = onOpenMedia,
+                    onPlayMedia = onWatchNow,
                     onSeeAllClick = openPluginSection
                 )
             }
@@ -985,6 +987,7 @@ private fun MediaSectionRail(
     progressByMediaId: Map<String, Float>,
     compositeKeyOf: (MediaItem) -> String,
     onOpenMedia: (String) -> Unit,
+    onPlayMedia: (String) -> Unit,
     onSeeAllClick: () -> Unit
 ) {
     val rowState = rememberSaveable(sectionId, saver = LazyListState.Saver) {
@@ -1013,6 +1016,7 @@ private fun MediaSectionRail(
                 MediaPosterCard(
                     item = media,
                     onClick = openAction,
+                    onPlayClick = { onPlayMedia(key) },
                     isWatched = key in watchedMediaIds,
                     progressFraction = progressByMediaId[key]
                 )
