@@ -1,5 +1,9 @@
 package com.ciflix.app.ui.account
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -70,13 +75,17 @@ fun AccountAccessSheet(
         contentColor = CifliXTextPrimary
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(CifliXAmber.copy(alpha = 0.07f), Color.Transparent, CifliXSurface)))
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(color = CifliXAmber.copy(alpha = 0.13f), shape = CircleShape, modifier = Modifier.size(58.dp)) {
-                Icon(Icons.Rounded.AccountCircle, contentDescription = null, tint = CifliXAmber, modifier = Modifier.padding(13.dp))
+            Surface(color = CifliXAmber.copy(alpha = 0.13f), shape = CircleShape, border = androidx.compose.foundation.BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.45f)), modifier = Modifier.size(72.dp)) {
+                Icon(Icons.Rounded.AccountCircle, contentDescription = null, tint = CifliXAmber, modifier = Modifier.padding(16.dp))
             }
+            Text("CIFLIX", color = CifliXAmber, fontWeight = FontWeight.Black, letterSpacing = 4.sp, fontSize = 12.sp)
             Text(
                 text = if (state.email != null) "حسابك في CifliX" else if (isRegister) "إنشاء حساب جديد" else "تسجيل الدخول",
                 color = CifliXTextPrimary,
@@ -89,6 +98,7 @@ fun AccountAccessSheet(
                 style = MaterialTheme.typography.bodySmall
             )
 
+            AnimatedVisibility(visible = true, enter = fadeIn(tween(420)) + slideInVertically(tween(420)) { it / 8 }) {
             if (state.email != null) {
                 Surface(
                     color = CifliXSurfaceElevated,
@@ -137,6 +147,7 @@ fun AccountAccessSheet(
                 }
             }
 
+            }
             state.message?.let { message ->
                 Text(
                     message,
