@@ -108,6 +108,8 @@ fun LibraryScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = CifliXTextSecondary
             )
+                }
+            }
         }
 
         TabRow(
