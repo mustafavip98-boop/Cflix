@@ -1,5 +1,6 @@
 package com.ciflix.app.ui.plugins
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,12 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +58,7 @@ import com.ciflix.app.cloudstream.CsInstallState
 import com.ciflix.app.cloudstream.CsPluginRecord
 import com.ciflix.app.domain.model.PluginConnectionStatus
 import com.ciflix.app.ui.theme.CifliXAmber
+import com.ciflix.app.ui.theme.CifliXAmberSoft
 import com.ciflix.app.ui.theme.CifliXBlack
 import com.ciflix.app.ui.theme.CifliXError
 import com.ciflix.app.ui.theme.CifliXOrange
@@ -70,30 +76,76 @@ fun PluginsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("CloudStream (CS3)", "Nuvio وJSON")
+    val enabledCount = state.csPlugins.count {
+        it.installState == CsInstallState.INSTALLED && it.enabled
+    } + state.nuvioJsonPlugins.count { it.enabled }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CifliXBlack)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "الإضافات والمصادر",
-                style = MaterialTheme.typography.headlineMedium,
-                color = CifliXTextPrimary,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = "إدارة مستودعات CloudStream ومصادر Nuvio و JSON",
-                style = MaterialTheme.typography.labelSmall,
-                color = CifliXTextSecondary
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "الإضافات والمصادر",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = CifliXTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (enabledCount > 0) {
+                        "$enabledCount مصادر نشطة • CloudStream و Nuvio"
+                    } else {
+                        "إدارة مستودعات CloudStream ومصادر Nuvio و JSON"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CifliXTextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            Surface(
+                onClick = viewModel::refreshAllSources,
+                enabled = !state.isBusy,
+                color = CifliXAmberSoft,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.55f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "تحديث المصادر",
+                        tint = CifliXAmber,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "تحديث المصادر",
+                        color = CifliXAmber,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         TabRow(

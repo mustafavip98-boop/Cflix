@@ -152,4 +152,42 @@ class HomeCatalogOrganizerTest {
         )
         assertEquals(2, dramaOnly.pluginSections.first().items.size)
     }
+
+    @Test
+    fun `large catalog minimizes duplicate movies across home rails while keeping fullSectionsById complete`() {
+        val movies = (1..24).map { idx ->
+            sampleItem("m$idx", MediaType.MOVIE, rating = 9.0 - (idx * 0.1), genres = listOf("أكشن"))
+        }
+        val sections = listOf(
+            HomeCatalogSection(
+                id = "sec_popular",
+                title = "Popular Movies",
+                pluginId = "cs_cinemana",
+                pluginName = "Cinemana",
+                protocol = ProtocolKind.CLOUDSTREAM_REPOSITORY,
+                items = movies
+            )
+        )
+
+        val organized = HomeCatalogOrganizer.organize(
+            rawSections = sections,
+            history = emptyList(),
+            favorites = emptyList(),
+            quickFilter = HomeQuickFilter.ALL,
+            selectedGenre = null
+        )
+
+        val topTrending = organized.curatedSections.firstOrNull { it.id == "curated_top_trending" }
+        val latestMovies = organized.curatedSections.firstOrNull { it.id == "curated_latest_movies" }
+        assertTrue(topTrending != null && latestMovies != null)
+
+        val trendingKeys = topTrending!!.items.map { HomeCatalogOrganizer.keyOf(it) }.toSet()
+        val latestKeys = latestMovies!!.items.map { HomeCatalogOrganizer.keyOf(it) }.toSet()
+        assertTrue(trendingKeys.intersect(latestKeys).isEmpty())
+
+        // "عرض الكل" keeps all 24 movies uncapped
+        assertEquals(24, organized.fullSectionsById["curated_latest_movies"]?.items?.size)
+        // Redundant plugin section duplicating exact same movies is suppressed on Home
+        assertTrue(organized.pluginSections.isEmpty())
+    }
 }

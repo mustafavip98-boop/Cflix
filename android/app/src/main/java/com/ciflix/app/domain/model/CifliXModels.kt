@@ -1,5 +1,7 @@
 package com.ciflix.app.domain.model
 
+import androidx.compose.runtime.Immutable
+
 enum class ProtocolKind {
     NUVIO_ADDON,
     NUVIO_REPOSITORY,
@@ -103,12 +105,14 @@ data class StreamSource(
     val isAdaptiveBitrate: Boolean = container == StreamContainer.HLS || container == StreamContainer.DASH
 )
 
+@Immutable
 data class CastMember(
     val name: String,
     val role: String? = null,
     val profileImageUrl: String? = null
 )
 
+@Immutable
 data class EpisodeItem(
     val id: String,
     val season: Int,
@@ -121,12 +125,14 @@ data class EpisodeItem(
     val data: String = id
 )
 
+@Immutable
 data class SeasonGroup(
     val season: Int,
     val name: String,
     val episodes: List<EpisodeItem>
 )
 
+@Immutable
 data class MediaItem(
     val id: String,
     val sourceId: String,
@@ -160,6 +166,7 @@ data class MediaItem(
     val qualityTags: List<String> = emptyList()
 )
 
+@Immutable
 data class HomeSectionPagerDescriptor(
     val pageData: String = "",
     val pageName: String = "",
@@ -170,6 +177,7 @@ data class HomeSectionPagerDescriptor(
     val hasNext: Boolean = false
 )
 
+@Immutable
 data class HomeCatalogSection(
     val id: String,
     val title: String,

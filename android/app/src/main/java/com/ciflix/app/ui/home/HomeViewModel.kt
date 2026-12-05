@@ -164,8 +164,12 @@ class HomeViewModel @Inject constructor(
             errorFlow.value = null
             runCatching { unifiedMediaEngine.loadHome(forceRefresh = force) }
                 .onSuccess { res ->
-                    sectionsFlow.value = res.sections
-                    activeCountFlow.value = res.activeSourceCount
+                    if (sectionsFlow.value !== res.sections) {
+                        sectionsFlow.value = res.sections
+                    }
+                    if (activeCountFlow.value != res.activeSourceCount) {
+                        activeCountFlow.value = res.activeSourceCount
+                    }
                 }
                 .onFailure { err ->
                     errorFlow.value = err.message ?: "تعذر تحميل المكتبة."

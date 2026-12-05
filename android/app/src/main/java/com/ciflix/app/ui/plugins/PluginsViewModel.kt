@@ -8,6 +8,7 @@ import com.ciflix.app.domain.model.PluginSource
 import com.ciflix.app.domain.repository.CloudStreamRepository
 import com.ciflix.app.domain.repository.PluginRepository
 import com.ciflix.app.engine.NuvioAndJsonEngines
+import com.ciflix.app.engine.UnifiedMediaEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,7 +34,8 @@ data class PluginsUiState(
 class PluginsViewModel @Inject constructor(
     private val cloudStreamRepository: CloudStreamRepository,
     private val pluginRepository: PluginRepository,
-    private val nuvioAndJsonEngines: NuvioAndJsonEngines
+    private val nuvioAndJsonEngines: NuvioAndJsonEngines,
+    private val unifiedMediaEngine: UnifiedMediaEngine
 ) : ViewModel() {
 
     private val csInputFlow = MutableStateFlow("")
@@ -75,6 +77,27 @@ class PluginsViewModel @Inject constructor(
         initialValue = PluginsUiState()
     )
 
+    fun refreshAllSources() {
+        viewModelScope.launch {
+            busyFlow.value = true
+            errorFlow.value = null
+            statusFlow.value = null
+            unifiedMediaEngine.invalidateHomeCache()
+            runCatching { unifiedMediaEngine.loadHome(forceRefresh = true) }
+                .onSuccess { res ->
+                    statusFlow.value = if (res.activeSourceCount > 0) {
+                        "تم تحديث المصادر والمكتبة (${res.activeSourceCount} مصادر نشطة • ${res.sections.size} أقسام)."
+                    } else {
+                        "لا توجد مصادر مفعّلة حالياً للتحديث."
+                    }
+                }
+                .onFailure { err ->
+                    errorFlow.value = err.message ?: "تعذر تحديث المصادر حالياً."
+                }
+            busyFlow.value = false
+        }
+    }
+
     fun onCsRepoUrlChange(url: String) {
         csInputFlow.value = url
     }
@@ -93,6 +116,7 @@ class PluginsViewModel @Inject constructor(
             cloudStreamRepository.addOrRefreshRepository(url)
                 .onSuccess { repo ->
                     csInputFlow.value = ""
+                    unifiedMediaEngine.invalidateHomeCache()
                     statusFlow.value = "تمت إضافة وتحديث مستودع ${repo.name}."
                 }
                 .onFailure { err ->
@@ -105,6 +129,7 @@ class PluginsViewModel @Inject constructor(
     fun deleteCsRepository(repoId: String) {
         viewModelScope.launch {
             cloudStreamRepository.deleteRepository(repoId)
+            unifiedMediaEngine.invalidateHomeCache()
             statusFlow.value = "تم حذف المستودع وإضافاته."
         }
     }
@@ -134,6 +159,7 @@ class PluginsViewModel @Inject constructor(
             statusFlow.value = null
             cloudStreamRepository.installOrUpdatePlugin(pluginKey, consentAccepted)
                 .onSuccess { installed ->
+                    unifiedMediaEngine.invalidateHomeCache()
                     statusFlow.value = "تم تثبيت وتشغيل ${installed.name} (v${installed.version}) بنجاح."
                 }
                 .onFailure { err ->
@@ -147,6 +173,7 @@ class PluginsViewModel @Inject constructor(
         viewModelScope.launch {
             errorFlow.value = null
             cloudStreamRepository.setPluginEnabled(pluginKey, enabled)
+                .onSuccess { unifiedMediaEngine.invalidateHomeCache() }
                 .onFailure { err ->
                     errorFlow.value = err.message ?: "تعذر تغيير حالة الإضافة."
                 }
@@ -156,6 +183,7 @@ class PluginsViewModel @Inject constructor(
     fun deleteCsPlugin(pluginKey: String) {
         viewModelScope.launch {
             cloudStreamRepository.deletePlugin(pluginKey)
+            unifiedMediaEngine.invalidateHomeCache()
             statusFlow.value = "تم حذف إضافة CS3."
         }
     }
@@ -173,6 +201,7 @@ class PluginsViewModel @Inject constructor(
                 built
             }.onSuccess { saved ->
                 nuvioInputFlow.value = ""
+                unifiedMediaEngine.invalidateHomeCache()
                 statusFlow.value = "تمت إضافة ${saved.name}."
             }.onFailure { err ->
                 errorFlow.value = err.message ?: "فشل إضافة المصدر."
@@ -184,12 +213,14 @@ class PluginsViewModel @Inject constructor(
     fun toggleNuvioPlugin(pluginId: String, enabled: Boolean) {
         viewModelScope.launch {
             pluginRepository.setPluginEnabled(pluginId, enabled)
+            unifiedMediaEngine.invalidateHomeCache()
         }
     }
 
     fun deleteNuvioPlugin(pluginId: String) {
         viewModelScope.launch {
             pluginRepository.deletePlugin(pluginId)
+            unifiedMediaEngine.invalidateHomeCache()
         }
     }
 }

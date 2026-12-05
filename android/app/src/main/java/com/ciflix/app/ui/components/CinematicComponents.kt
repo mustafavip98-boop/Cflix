@@ -54,11 +54,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
 import com.ciflix.app.domain.util.MediaDomainUtils
@@ -153,7 +156,7 @@ fun HomeSkeletonLoading(modifier: Modifier = Modifier) {
                 }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
                     userScrollEnabled = false
                 ) {
                     items(3) {
@@ -162,7 +165,7 @@ fun HomeSkeletonLoading(modifier: Modifier = Modifier) {
                                 modifier = Modifier
                                     .width(118.dp)
                                     .aspectRatio(2f / 3f),
-                                cornerRadiusDp = 16
+                                cornerRadiusDp = 14
                             )
                             ShimmerBox(
                                 modifier = Modifier
@@ -196,30 +199,29 @@ fun SectionHeaderRow(
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
             Box(
                 modifier = Modifier
-                    .padding(top = 3.dp)
                     .width(3.5.dp)
-                    .height(24.dp)
+                    .height(28.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(
                         Brush.verticalGradient(
                             listOf(
                                 Color(0xFFF6C453),
                                 CifliXAmber,
-                                CifliXOrange
+                                CifliXOrange.copy(alpha = 0.85f)
                             )
                         )
                     )
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
+                        fontSize = 19.sp,
                         letterSpacing = (-0.2).sp
                     ),
                     fontWeight = FontWeight.ExtraBold,
@@ -232,7 +234,7 @@ fun SectionHeaderRow(
                 if (!resolvedSubtitle.isNullOrBlank()) {
                     Text(
                         text = resolvedSubtitle,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
                         color = CifliXTextSecondary,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -243,6 +245,7 @@ fun SectionHeaderRow(
         }
 
         if (onSeeAllClick != null) {
+            Spacer(modifier = Modifier.width(12.dp))
             val seeAllInteraction = remember { MutableInteractionSource() }
             val seeAllPressed by seeAllInteraction.collectIsPressedAsState()
             val seeAllScale by animateFloatAsState(
@@ -254,15 +257,15 @@ fun SectionHeaderRow(
                 onClick = onSeeAllClick,
                 interactionSource = seeAllInteraction,
                 shape = RoundedCornerShape(50),
-                color = CifliXAmberSoft.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.52f)),
+                color = CifliXAmberSoft.copy(alpha = 0.58f),
+                border = BorderStroke(0.9.dp, CifliXAmber.copy(alpha = 0.42f)),
                 modifier = Modifier.graphicsLayer {
                     scaleX = seeAllScale
                     scaleY = seeAllScale
                 }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -270,17 +273,19 @@ fun SectionHeaderRow(
                         text = seeAllLabel,
                         color = Color(0xFFF6C453),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
                         contentDescription = null,
                         tint = Color(0xFFF6C453),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
         } else if (countBadge != null && countBadge > 0) {
+            Spacer(modifier = Modifier.width(12.dp))
             Surface(
                 color = CifliXSurfaceElevated,
                 shape = RoundedCornerShape(50),
@@ -306,6 +311,7 @@ fun MediaPosterCard(
     isWatched: Boolean = false,
     progressFraction: Float? = null
 ) {
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -316,9 +322,18 @@ fun MediaPosterCard(
         ),
         label = "posterCardScale"
     )
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(14.dp)
     val has4k = MediaDomainUtils.has4kQuality(item.qualityTags)
     val safeRating = item.rating?.takeIf { it > 0.0 }
+    val imageRequest = remember(item.posterUrl, context) {
+        item.posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(360, 540)
+                .crossfade(180)
+                .build()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -346,7 +361,7 @@ fun MediaPosterCard(
                         )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+                .border(0.8.dp, Color.White.copy(alpha = 0.10f), cardShape)
         ) {
             // Sleek dark cinematic placeholder if poster URL is absent or still loading
             Column(
@@ -359,42 +374,42 @@ fun MediaPosterCard(
                 Icon(
                     imageVector = Icons.Rounded.Movie,
                     contentDescription = null,
-                    tint = CifliXAmber.copy(alpha = 0.42f),
-                    modifier = Modifier.size(28.dp)
+                    tint = CifliXAmber.copy(alpha = 0.40f),
+                    modifier = Modifier.size(26.dp)
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     text = item.title.take(2).uppercase(Locale.getDefault()),
-                    color = CifliXTextSecondary.copy(alpha = 0.65f),
+                    color = CifliXTextSecondary.copy(alpha = 0.62f),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            if (!item.posterUrl.isNullOrBlank()) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = item.posterUrl,
+                    model = imageRequest,
                     contentDescription = item.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
             }
 
-            // Top-Start type pill ("فيلم" / "مسلسل" / "أنمي") matching reference screenshot
+            // Small, unobtrusive type badge ("فيلم" / "مسلسل" / "أنمي")
             Surface(
-                color = Color.Black.copy(alpha = 0.66f),
+                color = Color.Black.copy(alpha = 0.58f),
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.14f)),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(7.dp)
+                    .padding(6.dp)
             ) {
                 Text(
                     text = mediaTypeArabicLabel(item.type),
-                    color = Color.White.copy(alpha = 0.94f),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = Color.White.copy(alpha = 0.90f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
 
@@ -404,15 +419,15 @@ fun MediaPosterCard(
                     shape = CircleShape,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(7.dp)
-                        .size(20.dp)
+                        .padding(6.dp)
+                        .size(18.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "مكتمل",
                             tint = Color.Black,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(12.dp)
                         )
                     }
                 }
@@ -426,8 +441,8 @@ fun MediaPosterCard(
                     .background(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
-                            0.35f to Color.Black.copy(alpha = 0.56f),
-                            1.0f to Color.Black.copy(alpha = 0.92f)
+                            0.40f to Color.Black.copy(alpha = 0.54f),
+                            1.0f to Color.Black.copy(alpha = 0.90f)
                         )
                     )
             ) {
@@ -435,7 +450,7 @@ fun MediaPosterCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -470,11 +485,11 @@ fun MediaPosterCard(
                                     text = "4K",
                                     color = Color.Black,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
+                                        fontSize = 9.5.sp,
                                         letterSpacing = 0.2.sp
                                     ),
                                     fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
                         }
@@ -487,7 +502,7 @@ fun MediaPosterCard(
                         trackColor = Color.White.copy(alpha = 0.18f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
+                            .height(2.5.dp)
                     )
                 }
             }
@@ -498,24 +513,21 @@ fun MediaPosterCard(
                 text = item.title,
                 color = CifliXTextPrimary,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.5.sp
                 ),
                 fontWeight = FontWeight.Bold,
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            val metaLine = buildList {
-                item.year?.let { add(it.toString()) }
-                item.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
-            }.joinToString(" • ")
-            if (metaLine.isNotBlank()) {
+            val metaYear = item.year?.takeIf { it > 1900 }?.toString().orEmpty()
+            if (metaYear.isNotEmpty()) {
                 Text(
-                    text = metaLine,
+                    text = metaYear,
                     color = CifliXTextSecondary,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
             }
         }

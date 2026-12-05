@@ -143,14 +143,34 @@ object HomeCatalogOrganizer {
         // Build real curated sections from actual items (preview <= 18 in Home rail, FULL uncapped list in fullSectionsById)
         val curated = mutableListOf<HomeCatalogSection>()
         val fullMap = linkedMapOf<String, HomeCatalogSection>()
+        val usedOnHomeKeys = HashSet<String>()
         val firstPluginId = rawSections.firstOrNull()?.pluginId ?: "ciflix_curated"
         val firstProtocol = rawSections.firstOrNull()?.protocol ?: ProtocolKind.CLOUDSTREAM_REPOSITORY
 
-        fun registerCurated(sectionFull: HomeCatalogSection) {
+        fun prioritizeUnseen(pool: List<MediaItem>, minDesired: Int = 4): List<MediaItem> {
+            val fresh = pool.filter { keyOf(it) !in usedOnHomeKeys }
+            return if (fresh.size >= minDesired || pool.size <= minDesired) {
+                fresh.ifEmpty { pool }
+            } else {
+                (fresh + pool).distinctBy(::keyOf)
+            }
+        }
+
+        fun registerCurated(
+            sectionFull: HomeCatalogSection,
+            preferUnseen: Boolean = true,
+            minUniqueToShow: Int = 1
+        ) {
             fullMap[sectionFull.id] = sectionFull
+            val previewSource = if (preferUnseen) prioritizeUnseen(sectionFull.items) else sectionFull.items
+            val previewItems = previewSource.take(MAX_ITEMS_PER_CURATED_ROW)
+            if (previewItems.size < minUniqueToShow && sectionFull.items.size > 12) {
+                return
+            }
+            previewItems.forEach { usedOnHomeKeys.add(keyOf(it)) }
             curated.add(
                 sectionFull.copy(
-                    items = sectionFull.items.take(MAX_ITEMS_PER_CURATED_ROW),
+                    items = previewItems,
                     totalCount = sectionFull.items.size
                 )
             )
@@ -182,23 +202,27 @@ object HomeCatalogOrganizer {
                     protocol = firstProtocol,
                     items = topCombinedFull,
                     totalCount = topCombinedFull.size
-                )
+                ),
+                preferUnseen = false
             )
         }
 
-        // 1b. Dedicated Top Rated section when enough rated items exist
+        // 1b. Dedicated Top Rated section only if it adds substantial fresh titles beyond top_trending
         if (ratedItems.size >= 4) {
-            registerCurated(
-                HomeCatalogSection(
-                    id = "curated_top_rated",
-                    title = "الأعلى تقييماً",
-                    pluginId = firstPluginId,
-                    pluginName = "تقييمات عالية",
-                    protocol = firstProtocol,
-                    items = ratedItems,
-                    totalCount = ratedItems.size
-                )
+            val topRatedFull = HomeCatalogSection(
+                id = "curated_top_rated",
+                title = "الأعلى تقييماً",
+                pluginId = firstPluginId,
+                pluginName = "تقييمات عالية",
+                protocol = firstProtocol,
+                items = ratedItems,
+                totalCount = ratedItems.size
             )
+            fullMap[topRatedFull.id] = topRatedFull
+            val unseenTopRated = ratedItems.filter { keyOf(it) !in usedOnHomeKeys }
+            if (trendingHintItems.isNotEmpty() && unseenTopRated.size >= 10) {
+                registerCurated(topRatedFull)
+            }
         }
 
         // 2. Latest Movies (all matching movies preserved in fullSectionsById)
@@ -255,7 +279,7 @@ object HomeCatalogOrganizer {
             }
         }
 
-        // 5. Recommended based on user favorites/history genres or cross-catalog picks
+        // 5. Recommended based on user favorites/history genres or cross-catalog picks (only fresh unseen items)
         val affinityIds = (favorites.map { it.mediaId } + history.map { it.mediaId }).toSet()
         val preferredGenres = allUniqueItems
             .filter { keyOf(it) in affinityIds }
@@ -266,14 +290,14 @@ object HomeCatalogOrganizer {
 
         val recommendedFull = if (preferredGenres.isNotEmpty()) {
             matchingItems
-                .filter { keyOf(it) !in affinityIds }
+                .filter { keyOf(it) !in affinityIds && keyOf(it) !in usedOnHomeKeys }
                 .sortedByDescending { item ->
                     item.genres.count { it.trim().lowercase() in preferredGenres } * 10.0 + (item.rating ?: 0.0)
                 }
         } else {
-            val heroKeys = heroItems.map(::keyOf).toSet()
+            val heroKeys = heroItems.mapTo(HashSet(), ::keyOf)
             matchingItems
-                .filter { keyOf(it) !in heroKeys }
+                .filter { keyOf(it) !in heroKeys && keyOf(it) !in usedOnHomeKeys }
                 .sortedByDescending { it.year ?: 0 }
         }
         if (recommendedFull.size >= 3) {
@@ -286,11 +310,13 @@ object HomeCatalogOrganizer {
                     protocol = firstProtocol,
                     items = recommendedFull,
                     totalCount = recommendedFull.size
-                )
+                ),
+                preferUnseen = false
             )
         }
 
-        // 6. Filtered per-plugin original sections (preview <= 18 in Home rail, full + pager in fullSectionsById)
+        // 6. Filtered per-plugin original sections (suppress heavy duplication when ALL filter shows rich curated rails)
+        val isFilteredView = quickFilter != HomeQuickFilter.ALL || !selectedGenre.isNullOrBlank()
         val filteredPluginSections = rawSections.mapNotNull { section ->
             val filteredFull = section.items.filter(filteredByType).distinctBy(::keyOf)
             if (filteredFull.isEmpty()) {
@@ -307,10 +333,25 @@ object HomeCatalogOrganizer {
                     totalCount = filteredFull.size
                 )
                 fullMap[fullSec.id] = fullSec
-                fullSec.copy(
-                    items = filteredFull.take(MAX_ITEMS_PER_CURATED_ROW),
-                    totalCount = filteredFull.size
-                )
+
+                if (isFilteredView || allUniqueItems.size <= 12) {
+                    fullSec.copy(
+                        items = filteredFull.take(MAX_ITEMS_PER_CURATED_ROW),
+                        totalCount = filteredFull.size
+                    )
+                } else {
+                    val freshOnly = filteredFull.filter { keyOf(it) !in usedOnHomeKeys }
+                    if (freshOnly.size < 3 && curated.isNotEmpty()) {
+                        null
+                    } else {
+                        val preview = freshOnly.take(MAX_ITEMS_PER_CURATED_ROW)
+                        preview.forEach { usedOnHomeKeys.add(keyOf(it)) }
+                        fullSec.copy(
+                            items = preview,
+                            totalCount = filteredFull.size
+                        )
+                    }
+                }
             }
         }
 
