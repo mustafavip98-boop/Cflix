@@ -55,6 +55,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
@@ -1468,16 +1470,51 @@ fun CinemaPlayerScreen(
                                             )
                                         }
 
-                                        Text(
-                                            text = "حجم خط الترجمة",
-                                            color = CifliXTextSecondary,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            modifier = Modifier.padding(bottom = 6.dp)
-                                        )
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(bottom = 12.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "حجم خط الترجمة",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = subtitleSizePreset.labelAr + " • " + subtitleSizePreset.sizeSp.toInt() + "sp",
+                                                    color = CifliXTextSecondary,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                IconButton(
+                                                    onClick = {
+                                                        subtitleSizePreset = SubtitleSizePreset.entries[
+                                                            (subtitleSizePreset.ordinal - 1).coerceAtLeast(0)
+                                                        ]
+                                                    },
+                                                    enabled = subtitleSizePreset != SubtitleSizePreset.SMALL,
+                                                    modifier = Modifier.size(38.dp).background(Color.White.copy(alpha = 0.07f), CircleShape)
+                                                ) {
+                                                    Icon(Icons.Rounded.Remove, contentDescription = "تصغير الترجمة", tint = if (subtitleSizePreset == SubtitleSizePreset.SMALL) CifliXTextSecondary else CifliXAmber)
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        subtitleSizePreset = SubtitleSizePreset.entries[
+                                                            (subtitleSizePreset.ordinal + 1).coerceAtMost(SubtitleSizePreset.entries.lastIndex)
+                                                        ]
+                                                    },
+                                                    enabled = subtitleSizePreset != SubtitleSizePreset.XLARGE,
+                                                    modifier = Modifier.size(38.dp).background(Color.White.copy(alpha = 0.07f), CircleShape)
+                                                ) {
+                                                    Icon(Icons.Rounded.Add, contentDescription = "تكبير الترجمة", tint = if (subtitleSizePreset == SubtitleSizePreset.XLARGE) CifliXTextSecondary else CifliXAmber)
+                                                }
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             SubtitleSizePreset.entries.forEach { preset ->
@@ -1486,16 +1523,10 @@ fun CinemaPlayerScreen(
                                                     onClick = { subtitleSizePreset = preset },
                                                     shape = RoundedCornerShape(9.dp),
                                                     color = if (isSel) CifliXAmber else Color.White.copy(alpha = 0.06f),
-                                                    border = BorderStroke(
-                                                        1.dp,
-                                                        if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)
-                                                    ),
+                                                    border = BorderStroke(1.dp, if (isSel) CifliXAmber else Color.White.copy(alpha = 0.14f)),
                                                     modifier = Modifier.weight(1f)
                                                 ) {
-                                                    Box(
-                                                        contentAlignment = Alignment.Center,
-                                                        modifier = Modifier.padding(vertical = 7.dp)
-                                                    ) {
+                                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
                                                         Text(
                                                             text = preset.labelAr,
                                                             color = if (isSel) Color.Black else Color.White,
