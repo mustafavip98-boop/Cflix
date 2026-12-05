@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -185,10 +184,9 @@ fun CifliXNavHost(
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabBottomPadding = 96.dp + navBarBottom
-    // Keep the existing visual transition style, but shorten it for a more responsive feel.
-    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)) +
-        scaleIn(initialScale = 0.99f, animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing))
-    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing))
+    // Keep page appearance unchanged; use a short alpha-only transition to reduce per-frame work.
+    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing))
+    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing))
 
     Box(
         modifier = Modifier
