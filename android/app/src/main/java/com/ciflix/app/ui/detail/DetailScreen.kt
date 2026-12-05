@@ -91,6 +91,7 @@ import com.ciflix.app.domain.model.CastMember
 import com.ciflix.app.domain.model.EpisodeItem
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
+import com.ciflix.app.ui.components.CifliXBrandLogo
 import com.ciflix.app.ui.components.MediaPosterCard
 import com.ciflix.app.ui.components.SectionHeaderRow
 import com.ciflix.app.ui.components.ShimmerBox
@@ -483,7 +484,7 @@ private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit, onPlay: () -> 
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .12f), .48f to Color.Black.copy(alpha = .12f), .72f to Color(0xFF030405).copy(alpha = .92f), 1f to Color(0xFF030405))))
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = .58f)).border(1.dp, Color.White.copy(alpha = .14f), CircleShape)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White) }
-            Text("CifliX", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
+            CifliXBrandLogo(textSize = 29.sp, xHeight = 34.dp)
             Spacer(Modifier.size(42.dp))
         }
         Surface(color = Color.Black.copy(alpha = .56f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .25f)), modifier = Modifier.align(Alignment.Center).size(66.dp).clip(CircleShape).clickable(onClick = onPlay)) {
