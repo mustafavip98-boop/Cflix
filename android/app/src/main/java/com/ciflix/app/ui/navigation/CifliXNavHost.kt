@@ -1,5 +1,6 @@
 package com.ciflix.app.ui.navigation
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -62,7 +64,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
@@ -181,9 +185,10 @@ fun CifliXNavHost(
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabBottomPadding = 96.dp + navBarBottom
-    // Lightweight top-level tab transitions: avoid scaling the full page during tab switches.
-    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing))
-    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing))
+    // Keep the existing visual transition style, but shorten it for a more responsive feel.
+    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)) +
+        scaleIn(initialScale = 0.99f, animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing))
+    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing))
 
     Box(
         modifier = Modifier
@@ -392,7 +397,7 @@ private fun CifliXCinematicBottomBar(
                 .widthIn(max = 540.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
-                    shadowElevation = 12.dp.toPx()
+                    shadowElevation = 24.dp.toPx()
                     shape = barShape
                     clip = false
                     ambientShadowColor = Color.Black
@@ -420,10 +425,16 @@ private fun CifliXCinematicBottomBar(
                     shape = barShape
                 )
         ) {
-            // Lightweight ambient glow; avoid GPU RenderEffect blur during navigation.
+            // Preserve the original frosted-glass blur and visual appearance.
+            val glassBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            } else {
+                Modifier
+            }
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    .then(glassBlurModifier)
                     .drawBehind {
                         val slotCount = phoneBottomTabs.size.coerceAtLeast(1)
                         val slotWidth = size.width / slotCount
