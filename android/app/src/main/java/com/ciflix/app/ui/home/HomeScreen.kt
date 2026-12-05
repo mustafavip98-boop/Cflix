@@ -88,6 +88,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.ciflix.app.domain.model.MediaItem
+import com.ciflix.app.ui.account.AccountAccessSheet
 import com.ciflix.app.ui.components.CifliXBrandLogo
 import com.ciflix.app.ui.components.CifliXHeroQualityTagsRow
 import com.ciflix.app.ui.components.ContinueWatchingCard
@@ -135,6 +136,7 @@ fun HomeScreen(
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showAccountSheet by remember { mutableStateOf(false) }
     val compositeKeyOf = remember(viewModel) { viewModel::compositeKey }
 
     val hasUnreadNotification = when (updateState) {
@@ -424,8 +426,16 @@ fun HomeScreen(
             onOpenSettings = {
                 showProfileSheet = false
                 onOpenSettings()
+            },
+            onOpenAccount = {
+                showProfileSheet = false
+                showAccountSheet = true
             }
         )
+    }
+
+    if (showAccountSheet) {
+        AccountAccessSheet(onDismiss = { showAccountSheet = false })
     }
 }
 
@@ -1223,7 +1233,8 @@ private fun HomeProfileBottomSheet(
     onDismiss: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenPlugins: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenAccount: () -> Unit
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1255,6 +1266,20 @@ private fun HomeProfileBottomSheet(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
+            }
+
+            Button(
+                onClick = onOpenAccount,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CifliXAmber,
+                    contentColor = Color.Black
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("تسجيل الدخول / حسابي", fontWeight = FontWeight.ExtraBold)
             }
 
             // Real local user stats row
