@@ -34,17 +34,4 @@ class SettingsViewModel @Inject constructor(
     fun setAutoPlayNext(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoPlayNextEpisode(enabled) }
     }
-
-    fun setSkipIntro(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSkipIntro(enabled) }
-    fun setSkipRecap(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSkipRecap(enabled) }
-    fun setThemeAccent(value: String) = viewModelScope.launch { settingsRepository.setThemeAccent(value) }
-    fun setPosterSize(value: String) = viewModelScope.launch { settingsRepository.setPosterSize(value) }
-    fun setDownloadQuality(value: String) = viewModelScope.launch { settingsRepository.setDownloadQuality(value) }
-    fun setEpisodeNotifications(enabled: Boolean) = viewModelScope.launch { settingsRepository.setEpisodeNotifications(enabled) }
-    fun setSubtitleFontSize(value: Int) = viewModelScope.launch { settingsRepository.setSubtitleFontSize(value) }
-    fun setSubtitleFontFamily(value: String) = viewModelScope.launch { settingsRepository.setSubtitleFontFamily(value) }
-    fun setSubtitleTextColor(value: String) = viewModelScope.launch { settingsRepository.setSubtitleTextColor(value) }
-    fun setSubtitleBackgroundAlpha(value: Float) = viewModelScope.launch { settingsRepository.setSubtitleBackgroundAlpha(value) }
-    fun setSubtitleBottomPadding(value: Float) = viewModelScope.launch { settingsRepository.setSubtitleBottomPadding(value) }
-    fun setLibrarySyncEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setLibrarySyncEnabled(enabled) }
 }
