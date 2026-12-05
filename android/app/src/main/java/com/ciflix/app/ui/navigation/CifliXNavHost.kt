@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -185,9 +184,9 @@ fun CifliXNavHost(
     val showBottomBar = phoneBottomTabs.any { it.isSelected(currentDestination) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabBottomPadding = 96.dp + navBarBottom
-    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
-        scaleIn(initialScale = 0.99f, animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing))
-    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
+    // Keep page appearance unchanged; use a short alpha-only transition to reduce per-frame work.
+    val tabFadeIn = fadeIn(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing))
+    val tabFadeOut = fadeOut(animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing))
 
     Box(
         modifier = Modifier
@@ -424,7 +423,7 @@ private fun CifliXCinematicBottomBar(
                     shape = barShape
                 )
         ) {
-            // Optical frosted glass refraction & diffused golden light layer (uses real RenderEffect blur on Android 12+)
+            // Preserve the original frosted-glass blur and visual appearance.
             val glassBlurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Modifier.blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
             } else {

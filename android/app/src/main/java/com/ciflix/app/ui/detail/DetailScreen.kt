@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
@@ -155,7 +157,8 @@ fun DetailScreen(
                     item(key = "detail_hero_header") {
                         DetailHeroHeader(
                             item = item,
-                            onBack = onBack
+                            onBack = onBack,
+                            onPlay = { viewModel.loadStreams(activeSeasonGroup?.episodes?.firstOrNull()) }
                         )
                     }
 
@@ -474,430 +477,117 @@ fun DetailScreen(
 }
 
 @Composable
-private fun DetailHeroHeader(
-    item: MediaItem,
-    onBack: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(376.dp)
-    ) {
+private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit, onPlay: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(590.dp).background(Color(0xFF030405))) {
         val backdrop = item.backdropUrl ?: item.posterUrl
-        if (!backdrop.isNullOrBlank()) {
-            AsyncImage(
-                model = backdrop,
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(CifliXSurfaceElevated)
-            )
+        if (!backdrop.isNullOrBlank()) AsyncImage(model = backdrop, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(500.dp))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .12f), .48f to Color.Black.copy(alpha = .12f), .72f to Color(0xFF030405).copy(alpha = .92f), 1f to Color(0xFF030405))))
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = .58f)).border(1.dp, Color.White.copy(alpha = .14f), CircleShape)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White) }
+            Text("CifliX", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DetailTopCircle("⏏"); DetailTopCircle("⋮") }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.62f),
-                        0.36f to Color.Black.copy(alpha = 0.28f),
-                        0.70f to CifliXBlack.copy(alpha = 0.88f),
-                        1.0f to CifliXBlack
-                    )
-                )
-        )
-
-        // Floating Top Bar: Back + Source Pill
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.68f))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "رجوع",
-                    tint = Color.White
-                )
+        Surface(color = Color.Black.copy(alpha = .56f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .25f)), modifier = Modifier.align(Alignment.Center).size(66.dp).clip(CircleShape).clickable(onClick = onPlay)) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "تشغيل", tint = Color.White, modifier = Modifier.size(42.dp)) }
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(item.title, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Surface(color = Color(0xFF19150D), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, CifliXAmber.copy(alpha = .85f))) {
+                    Text(item.pluginName + " (🇮🇶)", color = CifliXAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                item.year?.let { Text("•", color = CifliXAmber); Text(it.toString(), color = Color.White, fontSize = 13.sp) }
+                item.ageRating?.takeIf { it.isNotBlank() }?.let { Surface(color = Color(0xFF15191D), shape = RoundedCornerShape(50)) { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) } }
+                item.rating?.takeIf { it > 0.0 }?.let { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Star, null, tint = CifliXAmber, modifier = Modifier.size(17.dp)); Text(String.format(Locale.US, "%.1f", it), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) } }
             }
-
-            Surface(
-                color = Color.Black.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.42f))
-            ) {
-                Text(
-                    text = "${mediaTypeArabicLabel(item.type)} • ${item.pluginName}",
-                    color = CifliXAmber,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
+            if (item.seasons.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailInfoPill("▱", item.seasons.size.toString() + " مواسم")
+                val count = item.seasons.sumOf { it.episodes.size }
+                if (count > 0) DetailInfoPill("▷", count.toString() + " حلقة")
+                item.genres.firstOrNull()?.let { DetailInfoPill("✺", it) }
             }
         }
-
-        // Poster + Title + Compact Facts + Real Rating at bottom of hero
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(114.dp)
-                    .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(CifliXSurfaceElevated)
-                    .border(1.2.dp, CifliXCardBorder, RoundedCornerShape(16.dp))
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = item.title.take(2),
-                        color = CifliXAmber,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+    }
+}
+@Composable
+private fun DetailTopCircle(symbol: String) {
+    Surface(color = Color.Black.copy(alpha = .58f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .14f)), modifier = Modifier.size(42.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(symbol, color = Color.White, fontSize = 22.sp) }
+    }
+}
+@Composable
+private fun DetailInfoPill(symbol: String, label: String) {
+    Surface(color = Color(0xFF101318).copy(alpha = .88f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, Color.White.copy(alpha = .10f))) {
+        Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(symbol, color = CifliXAmber, fontSize = 15.sp)
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailFactsAndGenresSection(item: MediaItem) {
+    if (item.genres.isEmpty() && item.country.isNullOrBlank() && item.language.isNullOrBlank()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (item.genres.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("◆", color = CifliXAmber, fontSize = 17.sp)
+                    Text("التصنيفات", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
                 }
-                if (!item.posterUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = item.posterUrl,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(bottom = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = item.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                val original = item.originalTitle?.trim()
-                if (!original.isNullOrBlank() && !original.equals(item.title, ignoreCase = true)) {
-                    Text(
-                        text = original,
-                        color = CifliXTextSecondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                val quickMeta = buildList {
-                    item.year?.let { add(it.toString()) }
-                    item.runtimeMinutes?.takeIf { it > 0 }?.let { add(formatRuntimeArabic(it)) }
-                    item.ageRating?.takeIf { it.isNotBlank() }?.let { add(it) }
-                }.joinToString(" • ")
-
-                if (quickMeta.isNotBlank()) {
-                    Text(
-                        text = quickMeta,
-                        color = CifliXTextSecondary,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                val safeRating = item.rating?.takeIf { it > 0.0 }
-                if (safeRating != null) {
-                    val sourceTag = item.ratingSource?.takeIf { it.isNotBlank() }
-                        ?: if (!item.imdbId.isNullOrBlank()) "IMDb" else item.pluginName
-                    Surface(
-                        color = CifliXAmberSoft,
-                        shape = RoundedCornerShape(9.dp),
-                        border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.45f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = CifliXAmber,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = String.format(Locale.US, "%.1f", safeRating),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "• $sourceTag",
-                                color = CifliXAmber,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            item.ratingVoteCount?.takeIf { it > 0 }?.let { votes ->
-                                Text(
-                                    text = "(${formatCompactVotes(votes)})",
-                                    color = CifliXTextSecondary,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    item.genres.forEachIndexed { index, genre ->
+                        val selected = index == 0
+                        Surface(color = if (selected) Color(0xFF3A2A0D) else Color(0xFF0B0D10), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, if (selected) CifliXAmber.copy(alpha = .8f) else Color.White.copy(alpha = .12f))) {
+                            Text(genre, color = if (selected) CifliXAmber else Color.White, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                         }
                     }
                 }
             }
         }
+        val extraFacts = listOfNotNull(item.country, item.language).filter { it.isNotBlank() }
+        if (extraFacts.isNotEmpty()) Text(extraFacts.joinToString(" • "), color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
     }
 }
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailFactsAndGenresSection(item: MediaItem) {
-    val extraFacts = buildList {
-        item.country?.takeIf { it.isNotBlank() }?.let { add(it) }
-        item.language?.takeIf { it.isNotBlank() }?.let { add(it) }
-        if (item.seasons.isNotEmpty()) {
-            add("${item.seasons.size} مواسم")
-            val totalEps = item.seasons.sumOf { it.episodes.size }
-            if (totalEps > 0) add("$totalEps حلقة")
-        }
-    }
-    if (extraFacts.isEmpty() && item.genres.isEmpty()) return
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (extraFacts.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                extraFacts.forEach { fact ->
-                    Surface(
-                        color = CifliXSurfaceElevated,
-                        shape = RoundedCornerShape(9.dp),
-                        border = BorderStroke(1.dp, CifliXCardBorder)
-                    ) {
-                        Text(
-                            text = fact,
-                            color = CifliXTextPrimary,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        if (item.genres.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                item.genres.forEach { genre ->
-                    Surface(
-                        color = CifliXSurfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(0.6.dp, CifliXAmber.copy(alpha = 0.22f))
-                    ) {
-                        Text(
-                            text = genre,
-                            color = CifliXAmber,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailActionsBlock(
-    movieResumeFraction: Float?,
-    primaryEpisode: EpisodeItem?,
-    isResumingEpisode: Boolean,
-    isFavorite: Boolean,
-    isWatchLater: Boolean,
-    onWatchClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onToggleWatchLater: () -> Unit
-) {
+private fun DetailActionsBlock(movieResumeFraction: Float?, primaryEpisode: EpisodeItem?, isResumingEpisode: Boolean, isFavorite: Boolean, isWatchLater: Boolean, onWatchClick: () -> Unit, onToggleFavorite: () -> Unit, onToggleWatchLater: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Contextual Watch Resume / Active Episode Info Strip (keeps the Play button label strictly "تشغيل")
-        val resumeContextText = when {
-            primaryEpisode != null && isResumingEpisode ->
-                "جاهز للمتابعة: الموسم ${primaryEpisode.season} • الحلقة ${primaryEpisode.episode}"
-            primaryEpisode != null ->
-                "الحلقة المختارة: ${primaryEpisode.title}"
-            movieResumeFraction != null && movieResumeFraction > 0.03f ->
-                "توقفت عند ${(movieResumeFraction * 100).toInt()}% من الفيلم"
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shareAction = {
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, "شاهد هذا العمل على CifliX") }
+        context.startActivity(android.content.Intent.createChooser(sendIntent, "مشاركة"))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val resumeText = when {
+            primaryEpisode != null && isResumingEpisode -> "جاهز للمتابعة: الموسم " + primaryEpisode.season + " • الحلقة " + primaryEpisode.episode
+            primaryEpisode != null -> "الحلقة المختارة: " + primaryEpisode.title
+            movieResumeFraction != null && movieResumeFraction > .03f -> "توقفت عند " + (movieResumeFraction * 100).toInt() + "% من الفيلم"
             else -> null
         }
-
-        if (resumeContextText != null) {
-            Surface(
-                color = CifliXSurfaceElevated,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, CifliXCardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = resumeContextText,
-                        color = CifliXAmber,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (movieResumeFraction != null && movieResumeFraction > 0.03f) {
-                        LinearProgressIndicator(
-                            progress = { movieResumeFraction.coerceIn(0f, 1f) },
-                            color = CifliXAmber,
-                            trackColor = CifliXSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(CircleShape)
-                        )
-                    }
+        if (resumeText != null) Surface(color = Color(0xFF151316), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, CifliXAmber.copy(alpha = .22f)), modifier = Modifier.fillMaxWidth()) { Text(resumeText, color = CifliXAmber, modifier = Modifier.padding(12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            DetailRoundAction("مشاركة", Icons.Rounded.Share, onClick = shareAction, modifier = Modifier.weight(1f))
+            DetailRoundAction("تحميل", Icons.Rounded.FileDownload, onClick = onWatchClick, modifier = Modifier.weight(1f))
+            DetailRoundAction("المشاهدة لاحقاً", if (isWatchLater) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, active = isWatchLater, onClick = onToggleWatchLater, modifier = Modifier.weight(1f))
+            DetailRoundAction("المفضلة", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, active = isFavorite, onClick = onToggleFavorite, modifier = Modifier.weight(1f))
+            Surface(color = CifliXAmber, shape = RoundedCornerShape(50), shadowElevation = 12.dp, border = BorderStroke(1.dp, Color(0xFFFFD879)), modifier = Modifier.weight(1.55f).height(54.dp).clip(RoundedCornerShape(50)).clickable { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onWatchClick() }) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text("تشغيل الآن", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1)
+                    Spacer(Modifier.width(5.dp)); Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(22.dp))
                 }
             }
-        }
-
-        // Primary Gold Play Button — strictly labeled "تشغيل"
-        val playInteraction = remember { MutableInteractionSource() }
-        val isPlayPressed by playInteraction.collectIsPressedAsState()
-        val playScale by animateFloatAsState(
-            targetValue = if (isPlayPressed) 0.965f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium
-            ),
-            label = "detailPlayScale"
-        )
-
-        Surface(
-            color = CifliXAmber,
-            contentColor = Color.Black,
-            shape = RoundedCornerShape(16.dp),
-            shadowElevation = 8.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .graphicsLayer {
-                    scaleX = playScale
-                    scaleY = playScale
-                }
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(
-                    interactionSource = playInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onWatchClick()
-                    }
-                )
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "تشغيل",
-                    tint = Color.Black,
-                    modifier = Modifier.size(26.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "تشغيل",
-                    color = Color.Black,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        // Secondary Independent Single-Function Buttons: "المفضلة" + "المشاهدة لاحقاً"
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            DetailToggleActionButton(
-                label = "المفضلة",
-                icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                active = isFavorite,
-                activeAccentColor = Color(0xFFFF4D6D),
-                activeContainerColor = Color(0xFF281018),
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleFavorite()
-                },
-                modifier = Modifier.weight(1f)
-            )
-
-            DetailToggleActionButton(
-                label = "المشاهدة لاحقاً",
-                icon = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                active = isWatchLater,
-                activeAccentColor = CifliXAmber,
-                activeContainerColor = CifliXAmberSoft,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleWatchLater()
-                },
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }
-
+@Composable
+private fun DetailRoundAction(label: String, icon: ImageVector, active: Boolean = false, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Surface(color = if (active) Color(0xFF33250D) else Color(0xFF101216), shape = CircleShape, border = BorderStroke(1.dp, if (active) CifliXAmber.copy(alpha = .75f) else Color.White.copy(alpha = .15f)), modifier = Modifier.size(48.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, label, tint = CifliXAmber, modifier = Modifier.size(22.dp)) }
+        }
+        Text(label, color = Color.White, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
 @Composable
 private fun DetailToggleActionButton(
     label: String,
