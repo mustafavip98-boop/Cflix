@@ -1585,40 +1585,6 @@ fun CinemaPlayerScreen(
                                                 }
                                             }
                                         }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text("مكان ظهور الترجمة", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                                Text(
-                                                    if (subtitleVerticalPosition >= 0.20f) "أعلى الشاشة" else if (subtitleVerticalPosition <= 0.08f) "أسفل الشاشة" else "بالوسط",
-                                                    color = CifliXAmber,
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
-                                            }
-                                            Slider(
-                                                value = subtitleVerticalPosition,
-                                                onValueChange = {
-                                                    subtitleVerticalPosition = it
-                                                    subtitlePositionPreferences.edit()
-                                                        .putFloat("subtitle_vertical_position", it)
-                                                        .apply()
-                                                },
-                                                valueRange = 0.03f..0.38f,
-                                                colors = androidx.compose.material3.SliderDefaults.colors(
-                                                    thumbColor = CifliXAmber,
-                                                    activeTrackColor = CifliXAmber,
-                                                    inactiveTrackColor = Color.White.copy(alpha = 0.16f)
-                                                )
-                                            )
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text("أسفل", color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
-                                                Text("أعلى", color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
-                                            }
                                         }
 
 
