@@ -232,21 +232,55 @@ export function PluginsView({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
-            الإضافات
+            الإضافات والمصادر
           </h1>
           <p className="text-sm text-zinc-400">
-            أضف رابط Nuvio Addon أو Repository أو CloudStream Repository أو مصدر JSON لتظهر الأعمال تلقائياً في المكتبة.
+            {(() => {
+              const activeCount = plugins.filter((p) => p.enabled).length;
+              if (activeCount <= 0) {
+                return 'أضف رابط Nuvio Addon أو Repository أو CloudStream Repository أو مصدر JSON لتظهر الأعمال تلقائياً في المكتبة.';
+              }
+              const countLabel =
+                activeCount === 1
+                  ? 'مصدر واحد نشط'
+                  : activeCount === 2
+                  ? 'مصدران نشطان'
+                  : `${activeCount} مصادر نشطة`;
+              return `${countLabel} · إدارة مصادر Nuvio و CloudStream و JSON`;
+            })()}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-400 whitespace-nowrap"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{showAddForm ? 'إغلاق' : 'إضافة مصدر'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {plugins.length > 0 && (
+            <button
+              type="button"
+              disabled={submitting || busyId !== null}
+              onClick={async () => {
+                setSubmitting(true);
+                setActionMsg(null);
+                try {
+                  await onPluginsChanged();
+                  setActionMsg({ type: 'ok', text: 'تم تحديث المصادر والمكتبة بنجاح.' });
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-400/40 bg-[#14110A] px-4 py-3 text-sm font-bold text-[#F6C453] transition-colors hover:brightness-110 disabled:opacity-50 whitespace-nowrap"
+            >
+              <RefreshCw className={`h-4 w-4 ${submitting ? 'animate-spin' : ''}`} />
+              <span>تحديث المصادر</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-400 whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{showAddForm ? 'إغلاق' : 'إضافة مصدر'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Add Source URL Form */}

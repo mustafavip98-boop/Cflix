@@ -13,10 +13,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -172,8 +174,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(CifliXBlack),
-            contentPadding = PaddingValues(bottom = 28.dp + bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(bottom = 32.dp + bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(26.dp)
         ) {
             item(key = "home_fullbleed_hero", contentType = "hero") {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -214,7 +216,7 @@ fun HomeScreen(
             }
 
             item(key = "home_quick_filters_and_update", contentType = "quick_filters") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     HomeUpdateBanner(
                         state = updateState,
                         dismissedVersionCode = dismissedUpdateVersionCode,
@@ -223,7 +225,7 @@ fun HomeScreen(
                     )
 
                     if (state.hasAnyCatalogContent || state.activeSourceCount > 0) {
-                        HomeQuickFilterBar(
+                        HomeSegmentedFilterBar(
                             selectedFilter = state.selectedQuickFilter,
                             onSelectFilter = viewModel::selectQuickFilter
                         )
@@ -234,26 +236,33 @@ fun HomeScreen(
             if (state.continueWatching.isNotEmpty()) {
                 item(key = "continue_watching_section", contentType = "continue_rail") {
                     val rowState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val openContinueAll = remember(onOpenSection) {
+                        { onOpenSection("continue_watching", "متابعة المشاهدة") }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         SectionHeaderRow(
                             title = "متابعة المشاهدة",
                             subtitle = "${state.continueWatching.size} عمل",
                             countBadge = state.continueWatching.size,
-                            onSeeAllClick = { onOpenSection("continue_watching", "متابعة المشاهدة") }
+                            sectionId = "continue_watching",
+                            onSeeAllClick = openContinueAll
                         )
                         LazyRow(
                             state = rowState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(
                                 items = state.continueWatching,
                                 key = { it.mediaKey },
                                 contentType = { "continue_card" }
                             ) { entry ->
+                                val openEntry = remember(entry.mediaId, onOpenMedia) {
+                                    { onOpenMedia(entry.mediaId) }
+                                }
                                 ContinueWatchingCard(
                                     item = entry,
-                                    onClick = { onOpenMedia(entry.mediaId) }
+                                    onClick = openEntry
                                 )
                             }
                         }
@@ -264,26 +273,33 @@ fun HomeScreen(
             if (state.continueEpisodes.isNotEmpty()) {
                 item(key = "continue_episodes_section", contentType = "continue_rail") {
                     val rowState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val openEpisodesAll = remember(onOpenSection) {
+                        { onOpenSection("continue_episodes", "أكمل مشاهدة الحلقات") }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         SectionHeaderRow(
                             title = "أكمل مشاهدة الحلقات",
                             subtitle = "${state.continueEpisodes.size} حلقة",
                             countBadge = state.continueEpisodes.size,
-                            onSeeAllClick = { onOpenSection("continue_episodes", "أكمل مشاهدة الحلقات") }
+                            sectionId = "continue_episodes",
+                            onSeeAllClick = openEpisodesAll
                         )
                         LazyRow(
                             state = rowState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(
                                 items = state.continueEpisodes,
                                 key = { "ep_${it.mediaKey}" },
                                 contentType = { "continue_card" }
                             ) { entry ->
+                                val openEntry = remember(entry.mediaId, onOpenMedia) {
+                                    { onOpenMedia(entry.mediaId) }
+                                }
                                 ContinueWatchingCard(
                                     item = entry,
-                                    onClick = { onOpenMedia(entry.mediaId) }
+                                    onClick = openEntry
                                 )
                             }
                         }
@@ -296,6 +312,9 @@ fun HomeScreen(
                 key = { it.id },
                 contentType = { "media_section" }
             ) { section ->
+                val openSectionAction = remember(section.id, section.title, onOpenSection) {
+                    { onOpenSection(section.id, section.title) }
+                }
                 MediaSectionRail(
                     sectionId = section.id,
                     title = section.title,
@@ -305,35 +324,47 @@ fun HomeScreen(
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = compositeKeyOf,
                     onOpenMedia = onOpenMedia,
-                    onSeeAllClick = { onOpenSection(section.id, section.title) }
+                    onSeeAllClick = openSectionAction
                 )
             }
 
             if (state.availableGenres.isNotEmpty()) {
                 item(key = "genre_chips_bar", contentType = "genre_strip") {
                     val genreRowState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-                    LazyRow(
-                        state = genreRowState,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "genre_all", contentType = "genre_pill") {
-                            GenreChipPill(
-                                label = "كل التصنيفات",
-                                selected = state.selectedGenre == null,
-                                onClick = { viewModel.selectGenre(null) }
-                            )
-                        }
-                        items(
-                            items = state.availableGenres,
-                            key = { it },
-                            contentType = { "genre_pill" }
-                        ) { genre ->
-                            GenreChipPill(
-                                label = genre,
-                                selected = state.selectedGenre.equals(genre, ignoreCase = true),
-                                onClick = { viewModel.selectGenre(genre) }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "تصفح حسب التصنيف",
+                            color = CifliXTextSecondary.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        LazyRow(
+                            state = genreRowState,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "genre_all", contentType = "genre_pill") {
+                                GenreChipPill(
+                                    label = "كل التصنيفات",
+                                    selected = state.selectedGenre == null,
+                                    onClick = { viewModel.selectGenre(null) }
+                                )
+                            }
+                            items(
+                                items = state.availableGenres,
+                                key = { it },
+                                contentType = { "genre_pill" }
+                            ) { genre ->
+                                val selectGenreAction = remember(genre, viewModel) {
+                                    { viewModel.selectGenre(genre) }
+                                }
+                                GenreChipPill(
+                                    label = genre,
+                                    selected = state.selectedGenre.equals(genre, ignoreCase = true),
+                                    onClick = selectGenreAction
+                                )
+                            }
                         }
                     }
                 }
@@ -344,6 +375,9 @@ fun HomeScreen(
                 key = { "plugin_${it.id}" },
                 contentType = { "media_section" }
             ) { section ->
+                val openPluginSection = remember(section.id, section.title, onOpenSection) {
+                    { onOpenSection(section.id, section.title) }
+                }
                 MediaSectionRail(
                     sectionId = "plugin_${section.id}",
                     title = section.title,
@@ -353,7 +387,7 @@ fun HomeScreen(
                     progressByMediaId = state.progressByMediaId,
                     compositeKeyOf = compositeKeyOf,
                     onOpenMedia = onOpenMedia,
-                    onSeeAllClick = { onOpenSection(section.id, section.title) }
+                    onSeeAllClick = openPluginSection
                 )
             }
         }
@@ -799,52 +833,100 @@ private fun FullBleedHeroSlide(
 }
 
 @Composable
-private fun HomeQuickFilterBar(
+private fun HomeSegmentedFilterBar(
     selectedFilter: HomeQuickFilter,
     onSelectFilter: (HomeQuickFilter) -> Unit
 ) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val haptics = LocalHapticFeedback.current
+    val filters = remember { HomeQuickFilter.entries }
+    val selectedIndex = filters.indexOf(selectedFilter).coerceAtLeast(0)
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.84f,
+            stiffness = 520f
+        ),
+        label = "segmentedCategoryIndex"
+    )
+    val trackShape = remember { RoundedCornerShape(18.dp) }
+    val indicatorShape = remember { RoundedCornerShape(14.dp) }
+    val indicatorBrush = remember {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFFF6C453),
+                CifliXAmber,
+                Color(0xFFD99A26)
+            )
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(trackShape)
+            .background(Color(0xFF0D0D12))
+            .border(0.85.dp, Color.White.copy(alpha = 0.09f), trackShape)
+            .padding(4.dp)
     ) {
-        items(
-            items = HomeQuickFilter.entries,
-            key = { it.name },
-            contentType = { "category_pill" }
-        ) { filter ->
-            val selected = filter == selectedFilter
-            val containerColor by animateColorAsState(
-                targetValue = if (selected) CifliXAmber else CifliXSurfaceElevated,
-                label = "filterPillBg"
-            )
-            val borderColor by animateColorAsState(
-                targetValue = if (selected) Color(0xFFF6C453) else CifliXCardBorder,
-                label = "filterPillBorder"
-            )
-            val textColor by animateColorAsState(
-                targetValue = if (selected) Color.Black else CifliXTextPrimary,
-                label = "filterPillText"
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+        ) {
+            val count = filters.size.coerceAtLeast(1)
+            val segmentWidth = maxWidth / count
+
+            // Snappy spring-animated sliding golden indicator behind active segment
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = segmentWidth * animatedIndex)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .clip(indicatorShape)
+                    .background(indicatorBrush)
             )
 
-            Surface(
-                color = containerColor,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(0.9.dp, borderColor),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onSelectFilter(filter) }
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = filter.label,
-                    color = textColor,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
-                )
+                filters.forEach { filter ->
+                    val selected = filter == selectedFilter
+                    val labelColor by animateColorAsState(
+                        targetValue = if (selected) Color(0xFF100B00) else Color(0xFFB4BAC7),
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 140),
+                        label = "segmentTextColor"
+                    )
+                    val interaction = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(indicatorShape)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null
+                            ) {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectFilter(filter)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = filter.label,
+                            color = labelColor,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }
@@ -857,14 +939,14 @@ private fun GenreChipPill(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) CifliXAmber else CifliXSurfaceElevated,
-        shape = RoundedCornerShape(50),
+        color = if (selected) CifliXAmber else Color(0xFF101016),
+        shape = RoundedCornerShape(11.dp),
         border = BorderStroke(
             0.8.dp,
-            if (selected) Color(0xFFF6C453) else CifliXCardBorder
+            if (selected) Color(0xFFF6C453) else Color.White.copy(alpha = 0.09f)
         ),
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
     ) {
         Text(
@@ -874,7 +956,7 @@ private fun GenreChipPill(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
         )
     }
 }
@@ -894,17 +976,18 @@ private fun MediaSectionRail(
     val rowState = rememberSaveable(sectionId, saver = LazyListState.Saver) {
         LazyListState()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionHeaderRow(
             title = title,
             subtitle = subtitle,
             countBadge = items.size,
+            sectionId = sectionId,
             onSeeAllClick = onSeeAllClick
         )
         LazyRow(
             state = rowState,
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(
                 items = items,
