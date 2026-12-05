@@ -36,7 +36,7 @@ class PremiumUpgradeLogicTest {
 
     @Test
     fun `home rail previews cap at 18 while fullSectionsById preserves all catalog items`() {
-        val movies = (1..28).map { idx ->
+        val movies = (1..80).map { idx ->
             makeMedia(
                 id = "m$idx",
                 title = "فيلم رقم $idx",
@@ -65,16 +65,16 @@ class PremiumUpgradeLogicTest {
         val previewMovies = organized.curatedSections.first { it.id == "curated_latest_movies" }
         val fullMovies = organized.fullSectionsById.getValue("curated_latest_movies")
         assertEquals(18, previewMovies.items.size)
-        assertEquals(28, fullMovies.items.size)
-        assertEquals(28, previewMovies.totalCount)
+        assertEquals(80, fullMovies.items.size)
+        assertEquals(80, previewMovies.totalCount)
 
         val previewPluginSec = organized.pluginSections.first { it.id == "raw_movies_sec" }
         val fullPluginSec = organized.fullSectionsById.getValue("raw_movies_sec")
         assertEquals(18, previewPluginSec.items.size)
-        assertEquals(28, fullPluginSec.items.size)
+        assertEquals(80, fullPluginSec.items.size)
 
         val topRated = organized.fullSectionsById["curated_top_rated"]
-        assertTrue(topRated != null && topRated.items.size == 28)
+        assertTrue(topRated != null && topRated.items.size == 80)
     }
 
     @Test

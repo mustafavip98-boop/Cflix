@@ -891,7 +891,7 @@ private fun MediaSectionRail(
     onOpenMedia: (String) -> Unit,
     onSeeAllClick: () -> Unit
 ) {
-    val rowState = rememberSaveable(inputs = arrayOf(sectionId), saver = LazyListState.Saver) {
+    val rowState = rememberSaveable(sectionId, saver = LazyListState.Saver) {
         LazyListState()
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
