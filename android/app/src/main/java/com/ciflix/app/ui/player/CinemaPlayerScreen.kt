@@ -223,7 +223,16 @@ fun CinemaPlayerScreen(
     var activePanel by remember { mutableStateOf<PlayerPanelTab?>(null) }
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var subtitleSizePreset by remember { mutableStateOf(SubtitleSizePreset.MEDIUM) }
-    var subtitleVerticalPosition by remember { mutableFloatStateOf(0.12f) }
+    val subtitlePositionPreferences = remember(context) {
+        context.getSharedPreferences("ciflix_player_preferences", Context.MODE_PRIVATE)
+    }
+    var subtitleVerticalPosition by remember {
+        mutableFloatStateOf(
+            subtitlePositionPreferences.getFloat("subtitle_vertical_position", 0.12f)
+                .coerceIn(0.03f, 0.38f)
+        )
+    }
+    var isSubtitleDragActive by remember { mutableStateOf(false) }
     var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     var isLandscapeFullscreen by remember { mutableStateOf(true) }
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
@@ -478,18 +487,48 @@ fun CinemaPlayerScreen(
                                         }
                                     }
                                 },
-                                onLongPress = {
+                                onLongPress = { offset ->
                                     if (!locked && activePanel == null && playbackError == null) {
-                                        isLongPressSpeedBoost = true
-                                        player.setPlaybackSpeed(2.0f)
+                                        val inSubtitleZone =
+                                            offset.y >= size.height * 0.52f &&
+                                            offset.y <= size.height * 0.94f &&
+                                            offset.x >= size.width * 0.12f &&
+                                            offset.x <= size.width * 0.88f
+                                        if (inSubtitleZone && subtitlesEnabled) {
+                                            isSubtitleDragActive = true
+                                            controlsVisible = false
+                                        } else {
+                                            isLongPressSpeedBoost = true
+                                            player.setPlaybackSpeed(2.0f)
+                                        }
                                     }
                                 }
                             )
                         }
-                        .pointerInput(playbackSpeed) {
+                        .pointerInput(playbackSpeed, isSubtitleDragActive, subtitleVerticalPosition, subtitlesEnabled) {
+                            var previousSubtitlePointerY: Float? = null
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull()
+                                    if (isSubtitleDragActive && change != null) {
+                                        if (change.pressed) {
+                                            val currentY = change.position.y
+                                            previousSubtitlePointerY?.let { previousY ->
+                                                val deltaY = currentY - previousY
+                                                subtitleVerticalPosition =
+                                                    (subtitleVerticalPosition - deltaY / size.height.toFloat().coerceAtLeast(1f))
+                                                        .coerceIn(0.03f, 0.38f)
+                                            }
+                                            previousSubtitlePointerY = currentY
+                                        } else {
+                                            isSubtitleDragActive = false
+                                            previousSubtitlePointerY = null
+                                            subtitlePositionPreferences.edit()
+                                                .putFloat("subtitle_vertical_position", subtitleVerticalPosition)
+                                                .apply()
+                                        }
+                                    }
                                     if (isLongPressSpeedBoost && event.changes.all { !it.pressed }) {
                                         isLongPressSpeedBoost = false
                                         player.setPlaybackSpeed(playbackSpeed)
@@ -523,7 +562,7 @@ fun CinemaPlayerScreen(
                                     gestureSeekTargetMs = startSeekPos
                                 },
                                 onDrag = { change, dragAmount ->
-                                    if (isLongPressSpeedBoost) return@detectDragGestures
+                                    if (isLongPressSpeedBoost || isSubtitleDragActive) return@detectDragGestures
                                     change.consume()
                                     accX += dragAmount.x
                                     accY += dragAmount.y
@@ -1560,7 +1599,12 @@ fun CinemaPlayerScreen(
                                             }
                                             Slider(
                                                 value = subtitleVerticalPosition,
-                                                onValueChange = { subtitleVerticalPosition = it },
+                                                onValueChange = {
+                                                    subtitleVerticalPosition = it
+                                                    subtitlePositionPreferences.edit()
+                                                        .putFloat("subtitle_vertical_position", it)
+                                                        .apply()
+                                                },
                                                 valueRange = 0.03f..0.38f,
                                                 colors = androidx.compose.material3.SliderDefaults.colors(
                                                     thumbColor = CifliXAmber,
