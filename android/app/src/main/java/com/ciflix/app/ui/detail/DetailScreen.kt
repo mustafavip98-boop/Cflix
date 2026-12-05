@@ -157,7 +157,8 @@ fun DetailScreen(
                     item(key = "detail_hero_header") {
                         DetailHeroHeader(
                             item = item,
-                            onBack = onBack
+                            onBack = onBack,
+                            onPlay = { viewModel.loadStreams(activeSeasonGroup?.episodes?.firstOrNull()) }
                         )
                     }
 
@@ -476,7 +477,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit) {
+private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit, onPlay: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(590.dp).background(Color(0xFF030405))) {
         val backdrop = item.backdropUrl ?: item.posterUrl
         if (!backdrop.isNullOrBlank()) AsyncImage(model = backdrop, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(500.dp))
@@ -486,7 +487,7 @@ private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit) {
             Text("CifliX", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DetailTopCircle("⏏"); DetailTopCircle("⋮") }
         }
-        Surface(color = Color.Black.copy(alpha = .56f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .25f)), modifier = Modifier.align(Alignment.Center).size(66.dp)) {
+        Surface(color = Color.Black.copy(alpha = .56f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .25f)), modifier = Modifier.align(Alignment.Center).size(66.dp).clip(CircleShape).clickable(onClick = onPlay)) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "تشغيل", tint = Color.White, modifier = Modifier.size(42.dp)) }
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
