@@ -505,7 +505,7 @@ fun CinemaPlayerScreen(
                                 }
                             )
                         }
-                        .pointerInput(playbackSpeed, isSubtitleDragActive, subtitleVerticalPosition, subtitlesEnabled) {
+                        .pointerInput(playbackSpeed) {
                             var previousSubtitlePointerY: Float? = null
                             awaitPointerEventScope {
                                 while (true) {
