@@ -223,16 +223,7 @@ fun CinemaPlayerScreen(
     var activePanel by remember { mutableStateOf<PlayerPanelTab?>(null) }
     var subtitlesEnabled by remember { mutableStateOf(true) }
     var subtitleSizePreset by remember { mutableStateOf(SubtitleSizePreset.MEDIUM) }
-    val subtitlePositionPreferences = remember(context) {
-        context.getSharedPreferences("ciflix_player_preferences", Context.MODE_PRIVATE)
-    }
-    var subtitleVerticalPosition by remember {
-        mutableFloatStateOf(
-            subtitlePositionPreferences.getFloat("subtitle_vertical_position", 0.12f)
-                .coerceIn(0.03f, 0.38f)
-        )
-    }
-    var isSubtitleDragActive by remember { mutableStateOf(false) }
+    var subtitleVerticalPosition by remember { mutableFloatStateOf(0.12f) }
     var activePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     var isLandscapeFullscreen by remember { mutableStateOf(true) }
     var resizeMode by remember { mutableStateOf(VideoResizeMode.FIT) }
@@ -487,48 +478,18 @@ fun CinemaPlayerScreen(
                                         }
                                     }
                                 },
-                                onLongPress = { offset ->
+                                onLongPress = {
                                     if (!locked && activePanel == null && playbackError == null) {
-                                        val inSubtitleZone =
-                                            offset.y >= size.height * 0.52f &&
-                                            offset.y <= size.height * 0.94f &&
-                                            offset.x >= size.width * 0.12f &&
-                                            offset.x <= size.width * 0.88f
-                                        if (inSubtitleZone && subtitlesEnabled) {
-                                            isSubtitleDragActive = true
-                                            controlsVisible = false
-                                        } else {
-                                            isLongPressSpeedBoost = true
-                                            player.setPlaybackSpeed(2.0f)
-                                        }
+                                        isLongPressSpeedBoost = true
+                                        player.setPlaybackSpeed(2.0f)
                                     }
                                 }
                             )
                         }
                         .pointerInput(playbackSpeed) {
-                            var previousSubtitlePointerY: Float? = null
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull()
-                                    if (isSubtitleDragActive && change != null) {
-                                        if (change.pressed) {
-                                            val currentY = change.position.y
-                                            previousSubtitlePointerY?.let { previousY ->
-                                                val deltaY = currentY - previousY
-                                                subtitleVerticalPosition =
-                                                    (subtitleVerticalPosition - deltaY / size.height.toFloat().coerceAtLeast(1f))
-                                                        .coerceIn(0.03f, 0.38f)
-                                            }
-                                            previousSubtitlePointerY = currentY
-                                        } else {
-                                            isSubtitleDragActive = false
-                                            previousSubtitlePointerY = null
-                                            subtitlePositionPreferences.edit()
-                                                .putFloat("subtitle_vertical_position", subtitleVerticalPosition)
-                                                .apply()
-                                        }
-                                    }
                                     if (isLongPressSpeedBoost && event.changes.all { !it.pressed }) {
                                         isLongPressSpeedBoost = false
                                         player.setPlaybackSpeed(playbackSpeed)
@@ -562,7 +523,7 @@ fun CinemaPlayerScreen(
                                     gestureSeekTargetMs = startSeekPos
                                 },
                                 onDrag = { change, dragAmount ->
-                                    if (isLongPressSpeedBoost || isSubtitleDragActive) return@detectDragGestures
+                                    if (isLongPressSpeedBoost) return@detectDragGestures
                                     change.consume()
                                     accX += dragAmount.x
                                     accY += dragAmount.y
