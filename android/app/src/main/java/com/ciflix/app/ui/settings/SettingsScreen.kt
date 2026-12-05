@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +33,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,8 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ciflix.app.domain.model.BandwidthMode
@@ -73,7 +69,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val accountViewModel: AccountAccessViewModel = hiltViewModel()
     val accountState by accountViewModel.uiState.collectAsStateWithLifecycle()
     var showAccountSheet by remember { mutableStateOf(false) }
@@ -285,51 +280,6 @@ fun SettingsScreen(
             }
         }
 
-        item(key = "settings_advanced_playback") {
-            SettingsPreferenceCard("تجربة المشاهدة", "تجاوز المقدمة والملخص") {
-                SettingsToggleRow("تخطي المقدمة تلقائياً", prefs.skipIntroAutomatically, viewModel::setSkipIntro)
-                SettingsToggleRow("تخطي الملخص تلقائياً", prefs.skipRecapAutomatically, viewModel::setSkipRecap)
-            }
-        }
-        item(key = "settings_subtitle_appearance") {
-            SettingsPreferenceCard("تخصيص الترجمة", "تحكم بحجم الخط واللون والخلفية والموضع") {
-                Text("حجم الخط: " + prefs.subtitleFontSizeSp + "sp", color = CifliXTextPrimary)
-                Slider(value = prefs.subtitleFontSizeSp.toFloat(), onValueChange = { viewModel.setSubtitleFontSize(it.toInt()) }, valueRange = 14f..34f)
-                SettingsChoiceRow(listOf("white" to "أبيض", "yellow" to "أصفر", "cyan" to "سماوي"), prefs.subtitleTextColor, viewModel::setSubtitleTextColor)
-                Text("شفافية الخلفية", color = CifliXTextSecondary)
-                Slider(value = prefs.subtitleBackgroundAlpha, onValueChange = viewModel::setSubtitleBackgroundAlpha, valueRange = 0f..0.85f)
-                Text("مكان الترجمة", color = CifliXTextSecondary)
-                Slider(value = prefs.subtitleBottomPadding, onValueChange = viewModel::setSubtitleBottomPadding, valueRange = 0.02f..0.42f)
-                SettingsChoiceRow(listOf("default" to "افتراضي", "serif" to "كلاسيكي", "sans" to "حديث"), prefs.subtitleFontFamily, viewModel::setSubtitleFontFamily)
-            }
-        }
-        item(key = "settings_look") {
-            SettingsPreferenceCard("المظهر والتخصيص", "لون الهوية وحجم البوسترات") {
-                SettingsChoiceRow(listOf("gold" to "ذهبي", "blue" to "أزرق", "purple" to "بنفسجي"), prefs.themeAccent, viewModel::setThemeAccent)
-                SettingsChoiceRow(listOf("small" to "صغير", "medium" to "متوسط", "large" to "كبير"), prefs.posterSize, viewModel::setPosterSize)
-            }
-        }
-        item(key = "settings_download_storage") {
-            SettingsPreferenceCard("التحميل والتخزين", "الجودة الافتراضية وتنظيف الملفات المؤقتة") {
-                SettingsChoiceRow(listOf("360p" to "360p", "480p" to "480p", "720p" to "720p", "1080p" to "1080p"), prefs.downloadQuality, viewModel::setDownloadQuality)
-                Button(onClick = {
-                    val bytes = runCatching {
-                        val size = context.cacheDir.listFiles()?.sumOf { it.length() } ?: 0L
-                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                        context.externalCacheDir?.listFiles()?.forEach { it.deleteRecursively() }
-                        size
-                    }.getOrDefault(0L)
-                    Toast.makeText(context, "تم تنظيف الملفات المؤقتة: " + bytes / (1024 * 1024) + " MB", Toast.LENGTH_LONG).show()
-                }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = CifliXAmber, contentColor = Color.Black)) { Text("تنظيف الملفات المؤقتة") }
-            }
-        }
-        item(key = "settings_notifications_sync") {
-            SettingsPreferenceCard("الإشعارات والمزامنة", "إعدادات حسابك وأجهزتك") {
-                SettingsToggleRow("إشعارات الحلقات الجديدة", prefs.episodeNotifications, viewModel::setEpisodeNotifications)
-                SettingsToggleRow("مزامنة مكتبتي بين الأجهزة", prefs.librarySyncEnabled, viewModel::setLibrarySyncEnabled)
-            }
-        }
-
         item(key = "settings_updates") {
             val statusSubtitle = when (updateState) {
                 UpdateUiState.Checking -> "جاري التحقق من وجود تحديثات..."
@@ -420,36 +370,6 @@ fun SettingsScreen(
 
     if (showAccountSheet) {
         AccountAccessSheet(onDismiss = { showAccountSheet = false })
-    }
-}
-
-@Composable
-private fun SettingsPreferenceCard(title: String, subtitle: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = CifliXSurfaceElevated, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, CifliXCardBorder), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, color = CifliXTextPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, color = CifliXTextSecondary, style = MaterialTheme.typography.labelSmall)
-            content()
-        }
-    }
-}
-@Composable
-private fun SettingsToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = CifliXTextPrimary, modifier = Modifier.weight(1f).padding(end = 10.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = CifliXAmber))
-    }
-}
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SettingsChoiceRow(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { (value, label) ->
-            val active = selected == value
-            FilterChip(selected = active, onClick = { onSelect(value) }, label = { Text(label, maxLines = 1) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CifliXAmber, selectedLabelColor = Color.Black, containerColor = CifliXBlack, labelColor = CifliXTextPrimary),
-                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = active, borderColor = CifliXCardBorder, selectedBorderColor = CifliXAmber))
-        }
     }
 }
 
