@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Verified
@@ -485,7 +484,7 @@ private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit, onPlay: () -> 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = .58f)).border(1.dp, Color.White.copy(alpha = .14f), CircleShape)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "رجوع", tint = Color.White) }
             Text("CifliX", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DetailTopCircle("⏏"); DetailTopCircle("⋮") }
+            Spacer(Modifier.size(42.dp))
         }
         Surface(color = Color.Black.copy(alpha = .56f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .25f)), modifier = Modifier.align(Alignment.Center).size(66.dp).clip(CircleShape).clickable(onClick = onPlay)) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "تشغيل", tint = Color.White, modifier = Modifier.size(42.dp)) }
@@ -507,12 +506,6 @@ private fun DetailHeroHeader(item: MediaItem, onBack: () -> Unit, onPlay: () -> 
                 item.genres.firstOrNull()?.let { DetailInfoPill("✺", it) }
             }
         }
-    }
-}
-@Composable
-private fun DetailTopCircle(symbol: String) {
-    Surface(color = Color.Black.copy(alpha = .58f), shape = CircleShape, border = BorderStroke(1.dp, Color.White.copy(alpha = .14f)), modifier = Modifier.size(42.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(symbol, color = Color.White, fontSize = 22.sp) }
     }
 }
 @Composable
@@ -567,15 +560,8 @@ private fun DetailActionsBlock(movieResumeFraction: Float?, primaryEpisode: Epis
         if (resumeText != null) Surface(color = Color(0xFF151316), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, CifliXAmber.copy(alpha = .22f)), modifier = Modifier.fillMaxWidth()) { Text(resumeText, color = CifliXAmber, modifier = Modifier.padding(12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             DetailRoundAction("مشاركة", Icons.Rounded.Share, onClick = shareAction, modifier = Modifier.weight(1f))
-            DetailRoundAction("تحميل", Icons.Rounded.FileDownload, onClick = onWatchClick, modifier = Modifier.weight(1f))
             DetailRoundAction("المشاهدة لاحقاً", if (isWatchLater) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, active = isWatchLater, onClick = onToggleWatchLater, modifier = Modifier.weight(1f))
             DetailRoundAction("المفضلة", if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, active = isFavorite, onClick = onToggleFavorite, modifier = Modifier.weight(1f))
-            Surface(color = CifliXAmber, shape = RoundedCornerShape(50), shadowElevation = 12.dp, border = BorderStroke(1.dp, Color(0xFFFFD879)), modifier = Modifier.weight(1.55f).height(54.dp).clip(RoundedCornerShape(50)).clickable { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onWatchClick() }) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text("تشغيل الآن", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1)
-                    Spacer(Modifier.width(5.dp)); Icon(Icons.Rounded.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(22.dp))
-                }
-            }
         }
     }
 }
