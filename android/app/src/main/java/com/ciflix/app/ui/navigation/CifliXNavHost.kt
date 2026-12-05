@@ -217,7 +217,10 @@ fun CifliXNavHost(
                     updateState = updateState,
                     dismissedUpdateVersionCode = dismissedOptionalVersionCode,
                     onUpdateNowClick = updateViewModel::startDownloadAndShowDialog,
-                    onDismissUpdateBanner = updateViewModel::dismissOptionalBanner
+                    onDismissUpdateBanner = updateViewModel::dismissOptionalBanner,
+                    onOpenLibrary = { navController.navigateTopLevel(CifliXRoute.Library) },
+                    onOpenSettings = { navController.navigateTopLevel(CifliXRoute.Settings) },
+                    onOpenUpdates = updateViewModel::checkManuallyOrOpenActive
                 )
             }
             composable<CifliXRoute.Search> {

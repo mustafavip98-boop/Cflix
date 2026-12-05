@@ -156,7 +156,8 @@ data class MediaItem(
     val tmdbId: String? = null,
     val seasons: List<SeasonGroup> = emptyList(),
     val sourceData: String = id,
-    val apiName: String? = null
+    val apiName: String? = null,
+    val qualityTags: List<String> = emptyList()
 )
 
 data class HomeSectionPagerDescriptor(

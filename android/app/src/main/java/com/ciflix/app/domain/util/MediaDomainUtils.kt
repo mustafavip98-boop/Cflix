@@ -85,4 +85,31 @@ object MediaDomainUtils {
             .replace(Regex("Bearer\\s+[A-Za-z0-9\\-._~+/]+=*", RegexOption.IGNORE_CASE), "Bearer [REDACTED]")
             .replace(Regex("(Cookie|Authorization|X-Auth-Token)\\s*:\\s*[^\\r\\n]+", RegexOption.IGNORE_CASE), "$1: [REDACTED]")
     }
+
+    fun extractRealQualityTags(vararg rawSources: String?): List<String> {
+        val combined = rawSources
+            .filterNotNull()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        if (combined.isEmpty()) return emptyList()
+
+        val tags = linkedSetOf<String>()
+        val hasUhd = Regex("\\b(4K\\s*UHD|UHD|2160p)\\b", RegexOption.IGNORE_CASE).containsMatchIn(combined)
+        val has4k = Regex("(\\b4K\\b|FourK)", RegexOption.IGNORE_CASE).containsMatchIn(combined)
+        when {
+            hasUhd -> tags.add("4K UHD")
+            has4k -> tags.add("4K")
+        }
+        if (Regex("\\b(HDR10\\+?|HDR|Dolby\\s*Vision)\\b", RegexOption.IGNORE_CASE).containsMatchIn(combined)) {
+            tags.add("HDR")
+        }
+        if (Regex("\\b(Dolby\\s*Atmos|Atmos)\\b", RegexOption.IGNORE_CASE).containsMatchIn(combined)) {
+            tags.add("Dolby Atmos")
+        }
+        return tags.toList()
+    }
+
+    fun has4kQuality(qualityTags: List<String>): Boolean =
+        qualityTags.any { it.contains("4K", ignoreCase = true) || it.contains("UHD", ignoreCase = true) }
 }

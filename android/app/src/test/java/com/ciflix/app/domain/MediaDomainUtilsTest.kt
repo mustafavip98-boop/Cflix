@@ -86,4 +86,28 @@ class MediaDomainUtilsTest {
         assertTrue(sanitized.contains("key=[REDACTED]"))
         assertTrue(sanitized.contains("Authorization: [REDACTED]"))
     }
+
+    @Test
+    fun `extractRealQualityTags returns only tags explicitly present in real metadata`() {
+        assertEquals(
+            listOf("4K UHD", "HDR", "Dolby Atmos"),
+            MediaDomainUtils.extractRealQualityTags("Oppenheimer 2160p HDR Dolby Atmos")
+        )
+        assertEquals(
+            listOf("4K"),
+            MediaDomainUtils.extractRealQualityTags("FourK", null)
+        )
+        assertEquals(
+            emptyList<String>(),
+            MediaDomainUtils.extractRealQualityTags("1080p BluRay WEB-DL", "")
+        )
+        assertEquals(
+            emptyList<String>(),
+            MediaDomainUtils.extractRealQualityTags(null, "   ")
+        )
+        assertTrue(MediaDomainUtils.has4kQuality(listOf("4K UHD", "HDR")))
+        assertTrue(MediaDomainUtils.has4kQuality(listOf("4K")))
+        assertFalse(MediaDomainUtils.has4kQuality(listOf("HDR")))
+        assertFalse(MediaDomainUtils.has4kQuality(emptyList()))
+    }
 }

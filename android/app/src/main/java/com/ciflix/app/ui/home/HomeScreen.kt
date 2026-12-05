@@ -1,11 +1,16 @@
 package com.ciflix.app.ui.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,11 +34,20 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +56,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,21 +66,31 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.ciflix.app.domain.model.MediaItem
+import com.ciflix.app.ui.components.CifliXBrandLogo
+import com.ciflix.app.ui.components.CifliXHeroQualityTagsRow
 import com.ciflix.app.ui.components.ContinueWatchingCard
 import com.ciflix.app.ui.components.HomeSkeletonLoading
 import com.ciflix.app.ui.components.MediaPosterCard
@@ -76,6 +102,7 @@ import com.ciflix.app.ui.theme.CifliXBlack
 import com.ciflix.app.ui.theme.CifliXCardBorder
 import com.ciflix.app.ui.theme.CifliXError
 import com.ciflix.app.ui.theme.CifliXOrange
+import com.ciflix.app.ui.theme.CifliXSuccess
 import com.ciflix.app.ui.theme.CifliXSurface
 import com.ciflix.app.ui.theme.CifliXSurfaceElevated
 import com.ciflix.app.ui.theme.CifliXSurfaceVariant
@@ -84,6 +111,7 @@ import com.ciflix.app.ui.theme.CifliXTextSecondary
 import com.ciflix.app.ui.update.HomeUpdateBanner
 import com.ciflix.app.update.UpdateUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,11 +126,24 @@ fun HomeScreen(
     dismissedUpdateVersionCode: Int? = null,
     onUpdateNowClick: () -> Unit = {},
     onDismissUpdateBanner: (Int) -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pullState = rememberPullToRefreshState()
     val listState = rememberLazyListState()
+    var showNotificationsSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
+
+    val hasUnreadNotification = when (updateState) {
+        is UpdateUiState.Available,
+        is UpdateUiState.Downloading,
+        is UpdateUiState.Verifying,
+        is UpdateUiState.ReadyToInstall -> true
+        else -> state.errorMessage != null || state.activeSourceCount == 0
+    }
 
     // Check if plugins changed when returning to Home without triggering unnecessary network calls
     LaunchedEffect(Unit) {
@@ -119,7 +160,9 @@ fun HomeScreen(
                 isRefreshing = state.isRefreshing,
                 containerColor = CifliXSurfaceElevated,
                 color = CifliXAmber,
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
             )
         },
         modifier = Modifier
@@ -132,43 +175,62 @@ fun HomeScreen(
                 .fillMaxSize()
                 .background(CifliXBlack),
             contentPadding = PaddingValues(bottom = 28.dp + bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            item(key = "home_top_bar_and_hero") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HomeTranslucentHeader(
-                        activeSourceCount = state.activeSourceCount,
-                        selectedFilter = state.selectedQuickFilter,
-                        onSelectFilter = viewModel::selectQuickFilter,
-                        onRefreshClick = { viewModel.refresh(force = true) }
-                    )
-
-                    HomeUpdateBanner(
-                        state = updateState,
-                        dismissedVersionCode = dismissedUpdateVersionCode,
-                        onUpdateNowClick = onUpdateNowClick,
-                        onDismissClick = onDismissUpdateBanner,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-
+            item(key = "home_fullbleed_hero") {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     when {
                         state.isLoading && !state.hasAnyCatalogContent -> {
-                            HomeSkeletonLoading()
+                            HomeSkeletonLoading(
+                                modifier = Modifier.padding(top = 86.dp)
+                            )
                         }
                         state.heroItems.isNotEmpty() -> {
                             HeroCarouselBanner(
                                 items = state.heroItems,
+                                favoriteIds = state.favoriteIds,
+                                compositeKeyOf = viewModel::compositeKey,
                                 onWatchClick = { item -> onWatchNow(viewModel.compositeKey(item)) },
-                                onDetailsClick = { item -> onOpenMedia(viewModel.compositeKey(item)) }
+                                onDetailsClick = { item -> onOpenMedia(viewModel.compositeKey(item)) },
+                                onToggleFavorite = viewModel::toggleFavorite
                             )
                         }
                         else -> {
                             EmptyLibraryHeroCard(
                                 errorMessage = state.errorMessage,
                                 onOpenPlugins = onOpenPlugins,
-                                onRetry = { viewModel.refresh(force = true) }
+                                onRetry = { viewModel.refresh(force = true) },
+                                modifier = Modifier.padding(top = 92.dp)
                             )
                         }
+                    }
+
+                    // Translucent edge-to-edge top bar floating cleanly above hero artwork
+                    HomeTopOverlayBar(
+                        hasUnreadNotification = hasUnreadNotification,
+                        hasFavorites = state.favoriteIds.isNotEmpty(),
+                        onNotificationsClick = { showNotificationsSheet = true },
+                        onProfileClick = { showProfileSheet = true }
+                    )
+                }
+            }
+
+            item(key = "home_quick_filters_and_update") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeUpdateBanner(
+                        state = updateState,
+                        dismissedVersionCode = dismissedUpdateVersionCode,
+                        onUpdateNowClick = onUpdateNowClick,
+                        onDismissClick = onDismissUpdateBanner
+                    )
+
+                    if (state.hasAnyCatalogContent || state.activeSourceCount > 0) {
+                        HomeQuickFilterBar(
+                            activeSourceCount = state.activeSourceCount,
+                            selectedFilter = state.selectedQuickFilter,
+                            onSelectFilter = viewModel::selectQuickFilter,
+                            onRefreshClick = { viewModel.refresh(force = true) }
+                        )
                     }
                 }
             }
@@ -178,7 +240,7 @@ fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeaderRow(
                             title = "متابعة المشاهدة",
-                            subtitle = "استأنف من آخر لحظة توقفت عندها",
+                            subtitle = "${state.continueWatching.size} عمل",
                             countBadge = state.continueWatching.size,
                             onSeeAllClick = { onOpenSection("continue_watching", "متابعة المشاهدة") }
                         )
@@ -202,7 +264,7 @@ fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeaderRow(
                             title = "أكمل مشاهدة الحلقات",
-                            subtitle = "حلقات لم تكتمل بعد",
+                            subtitle = "${state.continueEpisodes.size} حلقة",
                             countBadge = state.continueEpisodes.size,
                             onSeeAllClick = { onOpenSection("continue_episodes", "أكمل مشاهدة الحلقات") }
                         )
@@ -226,7 +288,8 @@ fun HomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionHeaderRow(
                             title = "حسب التصنيف",
-                            subtitle = if (state.selectedGenre != null) "التصنيف المحدد: ${state.selectedGenre}" else null
+                            subtitle = state.selectedGenre?.let { "المختار: $it" }
+                                ?: "${state.availableGenres.size} تصنيف"
                         )
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -278,103 +341,158 @@ fun HomeScreen(
             }
         }
     }
+
+    if (showNotificationsSheet) {
+        HomeNotificationsBottomSheet(
+            state = state,
+            updateState = updateState,
+            onDismiss = { showNotificationsSheet = false },
+            onOpenUpdates = {
+                showNotificationsSheet = false
+                onOpenUpdates()
+            },
+            onOpenPlugins = {
+                showNotificationsSheet = false
+                onOpenPlugins()
+            }
+        )
+    }
+
+    if (showProfileSheet) {
+        HomeProfileBottomSheet(
+            state = state,
+            onDismiss = { showProfileSheet = false },
+            onOpenLibrary = {
+                showProfileSheet = false
+                onOpenLibrary()
+            },
+            onOpenPlugins = {
+                showProfileSheet = false
+                onOpenPlugins()
+            },
+            onOpenSettings = {
+                showProfileSheet = false
+                onOpenSettings()
+            }
+        )
+    }
 }
 
 @Composable
-private fun HomeTranslucentHeader(
-    activeSourceCount: Int,
-    selectedFilter: HomeQuickFilter,
-    onSelectFilter: (HomeQuickFilter) -> Unit,
-    onRefreshClick: () -> Unit
+private fun HomeTopOverlayBar(
+    hasUnreadNotification: Boolean,
+    hasFavorites: Boolean,
+    onNotificationsClick: () -> Unit,
+    onProfileClick: () -> Unit
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        CifliXBlack,
-                        CifliXSurface.copy(alpha = 0.94f),
-                        Color.Transparent
-                    )
+                    0.0f to Color.Black.copy(alpha = 0.78f),
+                    0.65f to Color.Black.copy(alpha = 0.36f),
+                    1.0f to Color.Transparent
                 )
             )
             .statusBarsPadding()
-            .padding(top = 8.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        // RTL Start (Right side on Arabic screen): Crisp CifliX Vector Logo
+        CifliXBrandLogo(
+            textSize = 27.sp,
+            xHeight = 33.dp
+        )
+
+        // RTL End (Left side on Arabic screen): Notification Bell + Circular Avatar with Crown Badge
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "CifliX",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = CifliXAmber,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Surface(
-                    color = CifliXAmberSoft,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.35f))
-                ) {
-                    Text(
-                        text = if (activeSourceCount > 0) "$activeSourceCount مصادر نشطة" else "بلا مصادر",
-                        color = CifliXAmber,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            IconButton(
-                onClick = onRefreshClick,
+            Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(CifliXSurfaceElevated)
-                    .border(1.dp, CifliXCardBorder, CircleShape)
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable(onClick = onNotificationsClick),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "تحديث",
-                    tint = CifliXTextPrimary,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.Rounded.NotificationsNone,
+                    contentDescription = "التنبيهات والتحديثات",
+                    tint = Color.White,
+                    modifier = Modifier.size(23.dp)
                 )
-            }
-        }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(HomeQuickFilter.entries, key = { it.name }) { filter ->
-                val selected = filter == selectedFilter
-                Surface(
-                    color = if (selected) CifliXAmber else CifliXSurfaceElevated,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (selected) CifliXAmber else CifliXCardBorder
-                    ),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelectFilter(filter) }
-                ) {
-                    Text(
-                        text = filter.label,
-                        color = if (selected) Color.Black else CifliXTextPrimary,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                if (hasUnreadNotification) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 7.dp, end = 8.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(CifliXOrange)
+                            .border(1.dp, Color.Black, CircleShape)
                     )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clickable(onClick = onProfileClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    CifliXSurfaceVariant,
+                                    CifliXSurfaceElevated
+                                )
+                            )
+                        )
+                        .border(
+                            width = 1.5.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color(0xFFF6C453),
+                                    CifliXAmber,
+                                    CifliXOrange
+                                )
+                            ),
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Person,
+                        contentDescription = "حسابي ومكتبتي",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Surface(
+                    color = Color(0xFFF6C453),
+                    shape = CircleShape,
+                    border = BorderStroke(1.2.dp, Color.Black),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 1.dp, y = 1.dp)
+                        .size(16.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (hasFavorites) Icons.Rounded.Favorite else Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(10.dp)
+                        )
+                    }
                 }
             }
         }
@@ -384,10 +502,14 @@ private fun HomeTranslucentHeader(
 @Composable
 private fun HeroCarouselBanner(
     items: List<MediaItem>,
+    favoriteIds: Set<String>,
+    compositeKeyOf: (MediaItem) -> String,
     onWatchClick: (MediaItem) -> Unit,
-    onDetailsClick: (MediaItem) -> Unit
+    onDetailsClick: (MediaItem) -> Unit,
+    onToggleFavorite: (MediaItem) -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(items.size, pagerState.isScrollInProgress) {
         if (items.size > 1 && !pagerState.isScrollInProgress) {
@@ -401,44 +523,50 @@ private fun HeroCarouselBanner(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            pageSpacing = 12.dp,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             val item = items[page]
-            HeroSlideCard(
+            val key = compositeKeyOf(item)
+            FullBleedHeroSlide(
                 item = item,
+                isFavorite = key in favoriteIds,
                 onWatchClick = { onWatchClick(item) },
-                onDetailsClick = { onDetailsClick(item) }
+                onDetailsClick = { onDetailsClick(item) },
+                onToggleFavorite = { onToggleFavorite(item) }
             )
         }
 
         if (items.size > 1) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(items.size) { idx ->
                     val active = pagerState.currentPage == idx
                     val dotWidth by animateDpAsState(
-                        targetValue = if (active) 22.dp else 7.dp,
+                        targetValue = if (active) 22.dp else 6.dp,
                         label = "hero_dot_width"
                     )
                     val dotColor by animateColorAsState(
-                        targetValue = if (active) CifliXAmber else CifliXCardBorder,
+                        targetValue = if (active) Color(0xFFF6C453) else Color.White.copy(alpha = 0.28f),
                         label = "hero_dot_color"
                     )
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 3.dp)
                             .width(dotWidth)
-                            .height(6.dp)
+                            .height(5.dp)
                             .clip(CircleShape)
                             .background(dotColor)
+                            .clickable {
+                                scope.launch { pagerState.animateScrollToPage(idx) }
+                            }
                     )
                 }
             }
@@ -447,18 +575,27 @@ private fun HeroCarouselBanner(
 }
 
 @Composable
-private fun HeroSlideCard(
+private fun FullBleedHeroSlide(
     item: MediaItem,
+    isFavorite: Boolean,
     onWatchClick: () -> Unit,
-    onDetailsClick: () -> Unit
+    onDetailsClick: () -> Unit,
+    onToggleFavorite: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
+    val watchInteraction = remember { MutableInteractionSource() }
+    val watchPressed by watchInteraction.collectIsPressedAsState()
+    val watchScale by animateFloatAsState(
+        targetValue = if (watchPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "heroWatchScale"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(392.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(CifliXSurfaceElevated)
-            .border(1.dp, CifliXCardBorder, RoundedCornerShape(22.dp))
+            .height(476.dp)
+            .background(CifliXBlack)
             .clickable(onClick = onDetailsClick)
     ) {
         val imageUrl = item.backdropUrl ?: item.posterUrl
@@ -471,93 +608,59 @@ private fun HeroSlideCard(
             )
         }
 
-        // Cinema multi-stop AMOLED scrim for sharp readability in Arabic RTL
+        // Cinema vertical multi-stop gradient melting seamlessly into pure #000000
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.35f),
-                        0.38f to Color.Black.copy(alpha = 0.18f),
-                        0.68f to Color.Black.copy(alpha = 0.78f),
-                        1.0f to CifliXBlack.copy(alpha = 0.98f)
+                        0.0f to Color.Black.copy(alpha = 0.62f),
+                        0.26f to Color.Black.copy(alpha = 0.14f),
+                        0.55f to Color.Black.copy(alpha = 0.45f),
+                        0.78f to Color.Black.copy(alpha = 0.86f),
+                        1.0f to CifliXBlack
                     )
                 )
         )
 
-        // Top metadata row (type + source + rating)
-        Row(
+        // Subtle side vignette behind Arabic text area (RTL Start = Right)
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
-            ) {
-                Text(
-                    text = "${mediaTypeArabicLabel(item.type)} • ${item.pluginName}",
-                    color = CifliXAmber,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.18f),
+                        0.55f to Color.Black.copy(alpha = 0.38f),
+                        1.0f to Color.Black.copy(alpha = 0.68f)
+                    )
                 )
-            }
+        )
 
-            val safeRating = item.rating?.takeIf { it > 0.0 }
-            if (safeRating != null) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.74f),
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = CifliXAmber,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%.1f", safeRating),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Bottom Title, Description, Year/Genres, Watch & Details CTAs
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomStart)
-                .padding(18.dp),
+                .padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val subtitleMeta = buildList {
+                add(mediaTypeArabicLabel(item.type))
                 item.year?.let { add(it.toString()) }
+                item.rating?.takeIf { it > 0.0 }?.let { r ->
+                    add("★ ${String.format(Locale.US, "%.1f", r)}")
+                }
                 item.genres.take(2).forEach { g -> if (g.isNotBlank()) add(g) }
             }.joinToString(" • ")
 
             if (subtitleMeta.isNotBlank()) {
                 Text(
                     text = subtitleMeta,
-                    color = CifliXOrange,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFF6C453),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        letterSpacing = 0.3.sp
+                    ),
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -566,7 +669,11 @@ private fun HeroSlideCard(
             Text(
                 text = item.title,
                 color = Color.White,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = 28.sp,
+                    lineHeight = 34.sp
+                ),
+                fontWeight = FontWeight.Black,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -574,58 +681,183 @@ private fun HeroSlideCard(
             if (!item.description.isNullOrBlank()) {
                 Text(
                     text = item.description,
-                    color = CifliXTextSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.80f),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
+            // Strictly real metadata badges (4K UHD / HDR / Dolby Atmos) - hidden when absent
+            CifliXHeroQualityTagsRow(
+                tags = item.qualityTags,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+
             Spacer(modifier = Modifier.height(2.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = onWatchClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CifliXAmber,
-                        contentColor = Color.Black
-                    ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
-                    modifier = Modifier.weight(1.15f)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .height(46.dp)
+                        .graphicsLayer {
+                            scaleX = watchScale
+                            scaleY = watchScale
+                        }
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFF6C453),
+                                    CifliXAmber,
+                                    Color(0xFFD9931E)
+                                )
+                            )
+                        )
+                        .clickable(
+                            interactionSource = watchInteraction,
+                            indication = null,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onWatchClick()
+                            }
+                        ),
+                    color = Color.Transparent
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("مشاهدة", fontWeight = FontWeight.ExtraBold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "مشاهدة الآن",
+                            color = Color.Black,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = onDetailsClick,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.Black.copy(alpha = 0.55f),
-                        contentColor = Color.White
+                // Circular (+) / (✓) Toggle Favorite Button matching reference screenshot
+                Surface(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleFavorite()
+                    },
+                    shape = CircleShape,
+                    color = if (isFavorite) CifliXAmberSoft.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.60f),
+                    border = BorderStroke(
+                        width = 1.2.dp,
+                        color = if (isFavorite) Color(0xFFF6C453) else Color.White.copy(alpha = 0.34f)
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.size(46.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("التفاصيل", fontWeight = FontWeight.SemiBold)
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Rounded.Check else Icons.Rounded.Add,
+                            contentDescription = if (isFavorite) "في المفضلة" else "أضف للمفضلة",
+                            tint = if (isFavorite) Color(0xFFF6C453) else Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeQuickFilterBar(
+    activeSourceCount: Int,
+    selectedFilter: HomeQuickFilter,
+    onSelectFilter: (HomeQuickFilter) -> Unit,
+    onRefreshClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(HomeQuickFilter.entries, key = { it.name }) { filter ->
+                val selected = filter == selectedFilter
+                Surface(
+                    color = if (selected) CifliXAmber else CifliXSurfaceElevated,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) Color(0xFFF6C453) else CifliXCardBorder
+                    ),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onSelectFilter(filter) }
+                ) {
+                    Text(
+                        text = filter.label,
+                        color = if (selected) Color.Black else CifliXTextPrimary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (activeSourceCount > 0) {
+                Surface(
+                    color = CifliXAmberSoft,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = "$activeSourceCount مصادر",
+                        color = CifliXAmber,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+            }
+            IconButton(
+                onClick = onRefreshClick,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(CifliXSurfaceElevated)
+                    .border(1.dp, CifliXCardBorder, CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "تحديث",
+                    tint = CifliXTextPrimary,
+                    modifier = Modifier.size(17.dp)
+                )
             }
         }
     }
@@ -647,7 +879,7 @@ private fun GenreChipPill(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
             )
         },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(50),
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = CifliXAmber,
             selectedLabelColor = Color.Black,
@@ -683,7 +915,7 @@ private fun MediaSectionRail(
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(
                 items = items,
@@ -705,15 +937,16 @@ private fun MediaSectionRail(
 private fun EmptyLibraryHeroCard(
     errorMessage: String?,
     onOpenPlugins: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(CifliXSurfaceElevated)
-            .border(1.dp, CifliXCardBorder, RoundedCornerShape(20.dp))
+            .border(1.dp, CifliXCardBorder, RoundedCornerShape(22.dp))
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -721,14 +954,14 @@ private fun EmptyLibraryHeroCard(
         Surface(
             color = CifliXAmberSoft,
             shape = CircleShape,
-            modifier = Modifier.size(52.dp)
+            modifier = Modifier.size(54.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Extension,
                     contentDescription = null,
                     tint = CifliXAmber,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
@@ -736,6 +969,7 @@ private fun EmptyLibraryHeroCard(
             text = if (errorMessage != null) "تعذر تحميل العناوين" else "المكتبة بانتظار مصادرك",
             style = MaterialTheme.typography.titleLarge,
             color = if (errorMessage != null) CifliXError else CifliXAmber,
+            fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center
         )
         Text(
@@ -751,7 +985,7 @@ private fun EmptyLibraryHeroCard(
         ) {
             Button(
                 onClick = onOpenPlugins,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CifliXAmber,
                     contentColor = Color.Black
@@ -762,12 +996,297 @@ private fun EmptyLibraryHeroCard(
             if (errorMessage != null) {
                 OutlinedButton(
                     onClick = onRetry,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, CifliXCardBorder)
                 ) {
                     Text("إعادة المحاولة", color = CifliXTextPrimary)
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeNotificationsBottomSheet(
+    state: HomeUiState,
+    updateState: UpdateUiState,
+    onDismiss: () -> Unit,
+    onOpenUpdates: () -> Unit,
+    onOpenPlugins: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = CifliXSurface,
+        contentColor = CifliXTextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "مركز الإشعارات والتحديثات",
+                style = MaterialTheme.typography.titleLarge,
+                color = CifliXTextPrimary,
+                fontWeight = FontWeight.ExtraBold
+            )
+
+            // Real App Update status card
+            val updateLine = when (updateState) {
+                is UpdateUiState.Available -> "يتوفر إصدار جديد v${updateState.manifest.versionName} جاهز للتنزيل."
+                is UpdateUiState.Downloading -> "جاري تنزيل التحديث (${updateState.progressPercent}%)"
+                is UpdateUiState.Verifying -> "جاري التحقق من التوقيع وبصمة SHA-256..."
+                is UpdateUiState.ReadyToInstall -> "الإصدار v${updateState.manifest.versionName} جاهز للتثبيت."
+                is UpdateUiState.UpToDate -> "التطبيق محدث على أحدث إصدار متاح."
+                UpdateUiState.Checking -> "جاري التحقق من وجود تحديثات..."
+                is UpdateUiState.Error -> updateState.message
+                else -> "اضغط للتحقق من أحدث إصدارات CifliX الرسمية."
+            }
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.38f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenUpdates)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = CifliXAmberSoft,
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                tint = CifliXAmber,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "حالة تحديث التطبيق",
+                            color = CifliXTextPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = updateLine,
+                            color = CifliXTextSecondary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            // Real Connected Sources status card
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, CifliXCardBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenPlugins)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = if (state.activeSourceCount > 0) CifliXSuccess.copy(alpha = 0.16f) else CifliXAmberSoft,
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Extension,
+                                contentDescription = null,
+                                tint = if (state.activeSourceCount > 0) CifliXSuccess else CifliXAmber,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "المصادر والإضافات المتصلة",
+                            color = CifliXTextPrimary,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (state.activeSourceCount > 0) {
+                                "${state.activeSourceCount} مصادر نشطة • ${state.curatedSections.size + state.pluginSections.size} أقسام محملة"
+                            } else {
+                                "لا توجد مصادر مفعّلة حالياً. اضغط لإدارة الإضافات."
+                            },
+                            color = CifliXTextSecondary,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeProfileBottomSheet(
+    state: HomeUiState,
+    onDismiss: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenPlugins: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = CifliXSurface,
+        contentColor = CifliXTextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CifliXBrandLogo(textSize = 22.sp, xHeight = 27.dp)
+                Surface(
+                    color = CifliXAmberSoft,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "${state.activeSourceCount} مصادر نشطة",
+                        color = CifliXAmber,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Real local user stats row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ProfileStatBox(
+                    icon = Icons.Rounded.Favorite,
+                    label = "المفضلة",
+                    value = "${state.favoriteIds.size}",
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileStatBox(
+                    icon = Icons.Rounded.History,
+                    label = "متابعة",
+                    value = "${state.continueWatching.size}",
+                    modifier = Modifier.weight(1f)
+                )
+                ProfileStatBox(
+                    icon = Icons.Rounded.Check,
+                    label = "مكتمل",
+                    value = "${state.watchedMediaIds.size}",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onOpenLibrary,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CifliXAmber,
+                        contentColor = Color.Black
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Bookmarks, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("مكتبتي", fontWeight = FontWeight.ExtraBold)
+                }
+                OutlinedButton(
+                    onClick = onOpenPlugins,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, CifliXCardBorder),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Extension, contentDescription = null, tint = CifliXAmber, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("الإضافات", color = CifliXTextPrimary, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, CifliXCardBorder),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = null, tint = CifliXTextPrimary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("الإعدادات", color = CifliXTextPrimary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProfileStatBox(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = CifliXSurfaceElevated,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, CifliXCardBorder),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = CifliXAmber,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = value,
+                color = CifliXTextPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = label,
+                color = CifliXTextSecondary,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
     }
 }

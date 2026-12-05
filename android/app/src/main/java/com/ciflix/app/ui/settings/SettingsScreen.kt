@@ -38,9 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ciflix.app.domain.model.BandwidthMode
+import com.ciflix.app.ui.components.CifliXBrandLogo
 import com.ciflix.app.ui.theme.CifliXAmber
 import com.ciflix.app.ui.theme.CifliXAmberSoft
 import com.ciflix.app.ui.theme.CifliXBlack
@@ -75,23 +77,27 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "settings_header") {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "الإعدادات",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CifliXTextPrimary,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "تفضيلات الجودة والترجمة والتشغيل التلقائي",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CifliXTextSecondary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "الإعدادات",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = CifliXTextPrimary,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "تفضيلات الجودة والترجمة والتشغيل التلقائي",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CifliXTextSecondary
+                    )
+                }
+                CifliXBrandLogo(textSize = 20.sp, xHeight = 24.dp)
             }
         }
 

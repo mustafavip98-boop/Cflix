@@ -29,6 +29,7 @@ data class HomeUiState(
     val continueWatching: List<ContinueWatchingCardModel> = emptyList(),
     val continueEpisodes: List<ContinueWatchingCardModel> = emptyList(),
     val watchedMediaIds: Set<String> = emptySet(),
+    val favoriteIds: Set<String> = emptySet(),
     val progressByMediaId: Map<String, Float> = emptyMap(),
     val availableGenres: List<String> = emptyList(),
     val selectedQuickFilter: HomeQuickFilter = HomeQuickFilter.ALL,
@@ -45,7 +46,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val unifiedMediaEngine: UnifiedMediaEngine,
-    libraryRepository: LibraryRepository
+    private val libraryRepository: LibraryRepository
 ) : ViewModel() {
 
     private val sectionsFlow = MutableStateFlow<List<HomeCatalogSection>>(emptyList())
@@ -55,11 +56,12 @@ class HomeViewModel @Inject constructor(
     private val errorFlow = MutableStateFlow<String?>(null)
     private val quickFilterFlow = MutableStateFlow(HomeQuickFilter.ALL)
     private val selectedGenreFlow = MutableStateFlow<String?>(null)
+    private val favoritesFlow = libraryRepository.observeFavorites()
 
     private val organizedFlow = combine(
         sectionsFlow,
         libraryRepository.observeHistory(),
-        libraryRepository.observeFavorites(),
+        favoritesFlow,
         quickFilterFlow,
         selectedGenreFlow
     ) { sections, history, favorites, quickFilter, genre ->
@@ -121,9 +123,10 @@ class HomeViewModel @Inject constructor(
             Triple(loading to refreshing, count, err)
         },
         organizedFlow,
+        favoritesFlow,
         quickFilterFlow,
         selectedGenreFlow
-    ) { status, organized, quickFilter, genre ->
+    ) { status, organized, favorites, quickFilter, genre ->
         HomeUiState(
             isLoading = status.first.first,
             isRefreshing = status.first.second,
@@ -131,6 +134,7 @@ class HomeViewModel @Inject constructor(
             continueWatching = organized.continueWatching,
             continueEpisodes = organized.continueEpisodes,
             watchedMediaIds = organized.watchedMediaIds,
+            favoriteIds = favorites.mapTo(hashSetOf()) { it.mediaId },
             progressByMediaId = organized.progressByMediaId,
             availableGenres = organized.availableGenres,
             selectedQuickFilter = quickFilter,
@@ -177,6 +181,17 @@ class HomeViewModel @Inject constructor(
 
     fun selectGenre(genre: String?) {
         selectedGenreFlow.value = if (selectedGenreFlow.value == genre) null else genre
+    }
+
+    fun toggleFavorite(item: MediaItem) {
+        viewModelScope.launch {
+            libraryRepository.toggleFavorite(
+                mediaId = compositeKey(item),
+                title = item.title,
+                posterUrl = item.posterUrl,
+                type = item.type
+            )
+        }
     }
 
     fun compositeKey(item: MediaItem): String = unifiedMediaEngine.compositeKey(item)

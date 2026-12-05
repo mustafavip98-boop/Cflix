@@ -218,6 +218,7 @@ class CloudStreamProtocolEngine @Inject constructor(
         val resolvedType = mapTvType(type)
         val safePoster = posterUrl?.let { api.fixUrlNull(it) }?.takeIf { MediaDomainUtils.isSafeHttpUrl(it) }
         val resolvedUrl = api.fixUrl(url)
+        val realQualityTags = MediaDomainUtils.extractRealQualityTags(quality?.name, name)
         return MediaItem(
             id = resolvedUrl,
             sourceId = resolvedUrl,
@@ -229,7 +230,8 @@ class CloudStreamProtocolEngine @Inject constructor(
             posterUrl = safePoster,
             rating = score?.toDouble(10),
             sourceData = resolvedUrl,
-            apiName = api.name
+            apiName = api.name,
+            qualityTags = realQualityTags
         )
     }
 
@@ -300,6 +302,11 @@ class CloudStreamProtocolEngine @Inject constructor(
 
         val scoreVal = score?.toDouble(10)?.takeIf { it > 0.0 }
 
+        val realQualityTags = MediaDomainUtils.extractRealQualityTags(
+            name,
+            tags.orEmpty().joinToString(" ")
+        )
+
         return MediaItem(
             id = url,
             sourceId = url,
@@ -324,7 +331,8 @@ class CloudStreamProtocolEngine @Inject constructor(
             tmdbId = syncData["tmdb"],
             seasons = seasons,
             sourceData = sourceData,
-            apiName = api.name
+            apiName = api.name,
+            qualityTags = realQualityTags
         )
     }
 

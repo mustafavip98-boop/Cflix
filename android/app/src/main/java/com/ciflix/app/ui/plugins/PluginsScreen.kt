@@ -27,6 +27,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,25 +76,50 @@ fun PluginsScreen(
             .fillMaxSize()
             .background(CifliXBlack)
     ) {
-        Text(
-            text = "الإضافات والمصادر",
-            style = MaterialTheme.typography.headlineMedium,
-            color = CifliXAmber,
+        Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "الإضافات والمصادر",
+                style = MaterialTheme.typography.headlineMedium,
+                color = CifliXTextPrimary,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "إدارة مستودعات CloudStream ومصادر Nuvio و JSON",
+                style = MaterialTheme.typography.labelSmall,
+                color = CifliXTextSecondary
+            )
+        }
 
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = CifliXSurface,
-            contentColor = CifliXAmber
+            contentColor = CifliXAmber,
+            indicator = { tabPositions ->
+                SecondaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                    height = 2.5.dp,
+                    color = CifliXAmber
+                )
+            }
         ) {
             tabs.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
-                    text = { Text(title) }
+                    selectedContentColor = CifliXAmber,
+                    unselectedContentColor = CifliXTextSecondary,
+                    text = {
+                        Text(
+                            text = title,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
                 )
             }
         }

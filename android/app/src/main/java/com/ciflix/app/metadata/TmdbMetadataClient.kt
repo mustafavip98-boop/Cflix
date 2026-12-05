@@ -402,7 +402,8 @@ class TmdbMetadataClient @Inject constructor(
                 directors = base.directors.ifEmpty { tmdb.directors },
                 writers = base.writers.ifEmpty { tmdb.writers },
                 imdbId = base.imdbId ?: tmdb.imdbId,
-                tmdbId = base.tmdbId ?: tmdb.tmdbId
+                tmdbId = base.tmdbId ?: tmdb.tmdbId,
+                qualityTags = base.qualityTags
             )
         }
     }

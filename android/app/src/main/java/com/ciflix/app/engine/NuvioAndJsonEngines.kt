@@ -438,6 +438,13 @@ class NuvioAndJsonEngines @Inject constructor(
         val poster = obj["poster"]?.jsonPrimitive?.contentOrNull ?: obj["posterUrl"]?.jsonPrimitive?.contentOrNull
         val backdrop = obj["background"]?.jsonPrimitive?.contentOrNull ?: obj["backdropUrl"]?.jsonPrimitive?.contentOrNull
 
+        val rawQuality = obj["quality"]?.jsonPrimitive?.contentOrNull
+            ?: obj["videoQuality"]?.jsonPrimitive?.contentOrNull
+        val streamQualities = (obj["streams"] as? JsonArray)
+            ?.mapNotNull { it.jsonObject["quality"]?.jsonPrimitive?.contentOrNull }
+            ?.joinToString(" ")
+        val realQualityTags = MediaDomainUtils.extractRealQualityTags(rawQuality, streamQualities, title)
+
         return MediaItem(
             id = id,
             sourceId = id,
@@ -455,7 +462,8 @@ class NuvioAndJsonEngines @Inject constructor(
             genres = (obj["genres"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
             imdbId = obj["imdb_id"]?.jsonPrimitive?.contentOrNull ?: id.takeIf { it.startsWith("tt") },
             seasons = seasons,
-            sourceData = id
+            sourceData = id,
+            qualityTags = realQualityTags
         )
     }
 

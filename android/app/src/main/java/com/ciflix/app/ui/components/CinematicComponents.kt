@@ -5,6 +5,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -55,9 +57,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ciflix.app.domain.model.MediaItem
 import com.ciflix.app.domain.model.MediaType
+import com.ciflix.app.domain.util.MediaDomainUtils
 import com.ciflix.app.ui.theme.CifliXAmber
 import com.ciflix.app.ui.theme.CifliXAmberSoft
 import com.ciflix.app.ui.theme.CifliXCardBorder
@@ -85,13 +89,16 @@ data class ContinueWatchingCardModel(
 @Composable
 fun ShimmerBox(
     modifier: Modifier = Modifier,
-    cornerRadiusDp: Int = 12
+    cornerRadiusDp: Int = 14
 ) {
     val transition = rememberInfiniteTransition(label = "ciflix_shimmer")
     val shift by transition.animateFloat(
         initialValue = 0f,
         targetValue = 900f,
-        animationSpec = infiniteTransitionSpec(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
         label = "shimmer_offset"
     )
     val brush = Brush.linearGradient(
@@ -110,51 +117,56 @@ fun ShimmerBox(
     )
 }
 
-private fun infiniteTransitionSpec() = androidx.compose.animation.core.infiniteRepeatable<Float>(
-    animation = tween(durationMillis = 1250, easing = LinearEasing),
-    repeatMode = RepeatMode.Restart
-)
-
 @Composable
 fun HomeSkeletonLoading(modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         ShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(370.dp),
-            cornerRadiusDp = 22
+                .height(430.dp),
+            cornerRadiusDp = 0
         )
         repeat(2) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShimmerBox(
+                Row(
                     modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .width(150.dp)
-                        .height(20.dp),
-                    cornerRadiusDp = 6
-                )
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ShimmerBox(
+                        modifier = Modifier
+                            .width(160.dp)
+                            .height(22.dp),
+                        cornerRadiusDp = 6
+                    )
+                    ShimmerBox(
+                        modifier = Modifier
+                            .width(78.dp)
+                            .height(28.dp),
+                        cornerRadiusDp = 20
+                    )
+                }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     userScrollEnabled = false
                 ) {
-                    items(4) {
+                    items(3) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ShimmerBox(
                                 modifier = Modifier
-                                    .width(130.dp)
+                                    .width(118.dp)
                                     .aspectRatio(2f / 3f),
-                                cornerRadiusDp = 14
+                                cornerRadiusDp = 16
                             )
                             ShimmerBox(
                                 modifier = Modifier
-                                    .width(104.dp)
+                                    .width(96.dp)
                                     .height(14.dp),
                                 cornerRadiusDp = 4
                             )
@@ -184,94 +196,103 @@ fun SectionHeaderRow(
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             modifier = Modifier.weight(1f)
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(20.dp)
+                    .padding(top = 3.dp)
+                    .width(3.5.dp)
+                    .height(24.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(
-                        Brush.verticalGradient(listOf(CifliXAmber, CifliXOrange))
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFF6C453),
+                                CifliXAmber,
+                                CifliXOrange
+                            )
+                        )
                     )
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.2).sp
+                    ),
+                    fontWeight = FontWeight.ExtraBold,
                     color = CifliXTextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!subtitle.isNullOrBlank()) {
+                val resolvedSubtitle = subtitle?.takeIf { it.isNotBlank() }
+                    ?: countBadge?.takeIf { it > 0 }?.let { "$it عمل" }
+                if (!resolvedSubtitle.isNullOrBlank()) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
+                        text = resolvedSubtitle,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
                         color = CifliXTextSecondary,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (countBadge != null && countBadge > 0 && onSeeAllClick == null) {
-                Surface(
-                    color = CifliXSurfaceElevated,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, CifliXCardBorder)
+
+        if (onSeeAllClick != null) {
+            val seeAllInteraction = remember { MutableInteractionSource() }
+            val seeAllPressed by seeAllInteraction.collectIsPressedAsState()
+            val seeAllScale by animateFloatAsState(
+                targetValue = if (seeAllPressed) 0.94f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "seeAllPressScale"
+            )
+            Surface(
+                onClick = onSeeAllClick,
+                interactionSource = seeAllInteraction,
+                shape = RoundedCornerShape(50),
+                color = CifliXAmberSoft.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.52f)),
+                modifier = Modifier.graphicsLayer {
+                    scaleX = seeAllScale
+                    scaleY = seeAllScale
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "$countBadge",
-                        color = CifliXAmber,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        text = seeAllLabel,
+                        color = Color(0xFFF6C453),
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
+                        contentDescription = null,
+                        tint = Color(0xFFF6C453),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
-            if (onSeeAllClick != null) {
-                val seeAllInteraction = remember { MutableInteractionSource() }
-                val seeAllPressed by seeAllInteraction.collectIsPressedAsState()
-                val seeAllScale by animateFloatAsState(
-                    targetValue = if (seeAllPressed) 0.94f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    label = "seeAllPressScale"
+        } else if (countBadge != null && countBadge > 0) {
+            Surface(
+                color = CifliXSurfaceElevated,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, CifliXCardBorder)
+            ) {
+                Text(
+                    text = "$countBadge",
+                    color = CifliXAmber,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
-                Surface(
-                    onClick = onSeeAllClick,
-                    interactionSource = seeAllInteraction,
-                    shape = RoundedCornerShape(10.dp),
-                    color = CifliXAmberSoft.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.35f)),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = seeAllScale
-                        scaleY = seeAllScale
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = seeAllLabel,
-                            color = CifliXAmber,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
-                            contentDescription = null,
-                            tint = CifliXAmber,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
         }
     }
@@ -281,7 +302,7 @@ fun SectionHeaderRow(
 fun MediaPosterCard(
     item: MediaItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier.width(132.dp),
+    modifier: Modifier = Modifier.width(118.dp),
     isWatched: Boolean = false,
     progressFraction: Float? = null
 ) {
@@ -295,6 +316,9 @@ fun MediaPosterCard(
         ),
         label = "posterCardScale"
     )
+    val cardShape = RoundedCornerShape(16.dp)
+    val has4k = MediaDomainUtils.has4kQuality(item.qualityTags)
+    val safeRating = item.rating?.takeIf { it > 0.0 }
 
     Column(
         modifier = modifier
@@ -313,19 +337,36 @@ fun MediaPosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(CifliXSurfaceElevated)
-                .border(1.dp, CifliXCardBorder, RoundedCornerShape(14.dp))
+                .clip(cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            CifliXSurfaceVariant,
+                            CifliXSurfaceElevated
+                        )
+                    )
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
         ) {
-            // Subtle fallback behind image so failed/slow loads never look broken
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+            // Sleek dark cinematic placeholder if poster URL is absent or still loading
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Movie,
+                    contentDescription = null,
+                    tint = CifliXAmber.copy(alpha = 0.42f),
+                    modifier = Modifier.size(28.dp)
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = item.title.take(2).uppercase(Locale.getDefault()),
-                    color = CifliXAmber.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.titleLarge,
+                    color = CifliXTextSecondary.copy(alpha = 0.65f),
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -339,92 +380,24 @@ fun MediaPosterCard(
                 )
             }
 
-            // Bottom cinema gradient with plugin source & optional watch progress bar
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.72f),
-                                Color.Black.copy(alpha = 0.94f)
-                            )
-                        )
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = item.pluginName,
-                        color = CifliXAmber,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    val safeRating = item.rating?.takeIf { it > 0.0 }
-                    if (safeRating != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = CifliXAmber,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = String.format(Locale.US, "%.1f", safeRating),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                if (progressFraction != null && progressFraction > 0.02f) {
-                    LinearProgressIndicator(
-                        progress = { progressFraction.coerceIn(0f, 1f) },
-                        color = if (isWatched) CifliXSuccess else CifliXOrange,
-                        trackColor = Color.White.copy(alpha = 0.16f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                    )
-                }
-            }
-
-            // Top-Start type badge
+            // Top-Start type pill ("فيلم" / "مسلسل" / "أنمي") matching reference screenshot
             Surface(
-                color = when (item.type) {
-                    MediaType.ANIME -> CifliXOrange.copy(alpha = 0.92f)
-                    MediaType.SERIES -> CifliXAmber.copy(alpha = 0.92f)
-                    MediaType.MOVIE -> Color.Black.copy(alpha = 0.76f)
-                },
-                shape = RoundedCornerShape(7.dp),
+                color = Color.Black.copy(alpha = 0.66f),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(7.dp)
             ) {
                 Text(
                     text = mediaTypeArabicLabel(item.type),
-                    color = if (item.type == MediaType.MOVIE) Color.White else Color.Black,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    color = Color.White.copy(alpha = 0.94f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                 )
             }
 
-            // Top-End watched badge when completed
             if (isWatched) {
                 Surface(
                     color = CifliXSuccess.copy(alpha = 0.92f),
@@ -444,14 +417,91 @@ fun MediaPosterCard(
                     }
                 }
             }
+
+            // Bottom gradient with real Rating + real 4K badge + optional watch progress bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.35f to Color.Black.copy(alpha = 0.56f),
+                            1.0f to Color.Black.copy(alpha = 0.92f)
+                        )
+                    )
+            ) {
+                if (safeRating != null || has4k) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (safeRating != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFFF6C453),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", safeRating),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.width(1.dp))
+                        }
+
+                        if (has4k) {
+                            Surface(
+                                color = Color(0xFFE5A93C),
+                                shape = RoundedCornerShape(5.dp)
+                            ) {
+                                Text(
+                                    text = "4K",
+                                    color = Color.Black,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.2.sp
+                                    ),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                if (progressFraction != null && progressFraction > 0.02f) {
+                    LinearProgressIndicator(
+                        progress = { progressFraction.coerceIn(0f, 1f) },
+                        color = if (isWatched) CifliXSuccess else CifliXAmber,
+                        trackColor = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                    )
+                }
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = item.title,
                 color = CifliXTextPrimary,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp
+                ),
+                fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -463,7 +513,7 @@ fun MediaPosterCard(
                 Text(
                     text = metaLine,
                     color = CifliXTextSecondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -480,9 +530,9 @@ fun ContinueWatchingCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(CifliXSurfaceElevated)
-            .border(1.dp, CifliXCardBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -505,7 +555,7 @@ fun ContinueWatchingCard(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.Black.copy(alpha = 0.25f),
+                                Color.Black.copy(alpha = 0.20f),
                                 Color.Black.copy(alpha = 0.78f)
                             )
                         )
@@ -530,7 +580,7 @@ fun ContinueWatchingCard(
             if (!item.episodeBadge.isNullOrBlank()) {
                 Surface(
                     color = CifliXAmberSoft.copy(alpha = 0.94f),
-                    shape = RoundedCornerShape(7.dp),
+                    shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, CifliXAmber.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -547,7 +597,7 @@ fun ContinueWatchingCard(
             }
             Surface(
                 color = Color.Black.copy(alpha = 0.75f),
-                shape = RoundedCornerShape(7.dp),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp)
@@ -569,7 +619,7 @@ fun ContinueWatchingCard(
 
         LinearProgressIndicator(
             progress = { item.progressFraction },
-            color = if (item.isCompleted) CifliXSuccess else CifliXOrange,
+            color = if (item.isCompleted) CifliXSuccess else CifliXAmber,
             trackColor = CifliXSurfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
